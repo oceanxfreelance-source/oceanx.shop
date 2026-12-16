@@ -10,9 +10,9 @@
     "db:types": "supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "make-owner": "tsx --conditions=react-server scripts/make-owner.ts",
-    "worker": "tsx --conditions=react-server scripts/run-worker.ts",
-    "seed:starter": "tsx --conditions=react-server scripts/seed-starter-products.ts"
+    "make-owner": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/make-owner.ts",
+    "worker": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/run-worker.ts",
+    "seed:starter": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/seed-starter-products.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
