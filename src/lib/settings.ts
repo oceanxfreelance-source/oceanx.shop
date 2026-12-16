@@ -61,6 +61,7 @@ const defaults = {
   "ai.settings": { enabled: true, monthly_budget_usd: null, max_tool_iterations: 12 } satisfies AiSettings,
   "downloads.settings": { link_ttl_seconds: 300 },
   "email.settings": { from_name: "OceanX Digital", reply_to: null as string | null },
+  "ideas.settings": { weekly_ideas_enabled: true, ideas_per_run: 5 },
 };
 
 type SettingKey = keyof typeof defaults;

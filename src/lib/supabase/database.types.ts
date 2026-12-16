@@ -837,6 +837,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"product_ideas": {
+                  Row: {
+                    "ceo_comment": string | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"factory_project_id": string | null,"id": string,"marketing_angle": string | null,"pitch": string,"proposed_by_employee_id": string | null,"proposed_by_user": string | null,"rationale": string | null,"status": string,"suggested_category_slug": string | null,"suggested_price_mvr": number | null,"suggested_price_usd": number | null,"target_customer": string | null,"task_id": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ceo_comment"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"factory_project_id"?: string | null,"id"?: string,"marketing_angle"?: string | null,"pitch": string,"proposed_by_employee_id"?: string | null,"proposed_by_user"?: string | null,"rationale"?: string | null,"status"?: string,"suggested_category_slug"?: string | null,"suggested_price_mvr"?: number | null,"suggested_price_usd"?: number | null,"target_customer"?: string | null,"task_id"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "ceo_comment"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"factory_project_id"?: string | null,"id"?: string,"marketing_angle"?: string | null,"pitch"?: string,"proposed_by_employee_id"?: string | null,"proposed_by_user"?: string | null,"rationale"?: string | null,"status"?: string,"suggested_category_slug"?: string | null,"suggested_price_mvr"?: number | null,"suggested_price_usd"?: number | null,"target_customer"?: string | null,"task_id"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_ideas_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_ideas_factory_project_id_fkey"
+      columns: ["factory_project_id"]
+isOneToOne: false
+      referencedRelation: "factory_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_ideas_proposed_by_employee_id_fkey"
+      columns: ["proposed_by_employee_id"]
+isOneToOne: false
+      referencedRelation: "ai_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_ideas_proposed_by_user_fkey"
+      columns: ["proposed_by_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_ideas_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "ai_tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"product_images": {
                   Row: {
                     "alt": string | null,"created_at": string,"id": string,"kind": string,"product_id": string,"sort_order": number,"storage_path": string | null,"url": string

@@ -14,6 +14,7 @@ export type JobType =
   | "factory.generate"
   | "factory.qa"
   | "factory.localize"
+  | "ideas.generate"
   | "support.reply"
   | "receipt.analyze"
   | "report.scheduled"
