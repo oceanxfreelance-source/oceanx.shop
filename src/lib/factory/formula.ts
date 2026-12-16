@@ -40,7 +40,7 @@ function isBlank(v: unknown) {
 export function matchesCriteria(value: unknown, criteria: unknown): boolean {
   if (typeof criteria === "number") return num(value) === criteria;
   const c = String(criteria ?? "");
-  const m = c.match(/^(<=|>=|<>|=|<|>)?(.*)$/s)!;
+  const m = c.match(/^(<=|>=|<>|=|<|>)?([\s\S]*)$/)!;
   const op = m[1] ?? "=";
   const target = m[2];
   const targetNum = target.trim() !== "" && !Number.isNaN(Number(target)) ? Number(target) : null;

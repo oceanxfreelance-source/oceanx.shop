@@ -61,8 +61,8 @@ export async function audit(entry: {
       action: entry.action,
       entity_type: entry.entityType,
       entity_id: entry.entityId ?? null,
-      before_data: (entry.before ?? null) as Json,
-      after_data: (entry.after ?? null) as Json,
+      before_data: (entry.before ?? null) as NonNullable<Json>,
+      after_data: (entry.after ?? null) as NonNullable<Json>,
     });
   if (error) console.error("audit log insert failed", error.message);
 }

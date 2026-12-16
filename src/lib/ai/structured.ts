@@ -64,7 +64,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
       output_config: { effort: opts.employee.effort as "low" | "medium" | "high" | "xhigh" | "max", format: betaZodOutputFormat(opts.schema) },
       messages: [{ role: "user", content }],
       ...fallbackParams(model),
-    } as Anthropic.Beta.Messages.MessageCreateParamsStreaming);
+    } as unknown as Anthropic.Beta.Messages.MessageCreateParamsStreaming);
     message = await stream.finalMessage();
   } catch (err) {
     await recordUsage({ model, employeeId: opts.employee.id, taskId: opts.taskId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });

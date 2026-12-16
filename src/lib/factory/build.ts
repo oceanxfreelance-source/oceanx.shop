@@ -169,7 +169,33 @@ export async function runQa(spec: ProductSpec, build: BuildResult, opts: { categ
     add(`${wb.fileName}: example data`, sampleOk ? "pass" : "warn", sampleOk ? "Each sheet has example rows." : "Some sheets have fewer than 3 example rows.");
   }
 
-  // File integrity --------------------------------------------------------
+  checks.push(...(await checkFiles(build)));
+  add("Cover image", build.images.some((i) => i.kind === "cover") ? "pass" : "fail", "Generated cover.");
+  add("Preview images", build.images.some((i) => i.kind === "preview") ? "pass" : "warn", `${build.images.filter((i) => i.kind === "preview").length} previews.`);
+
+  // Content hygiene: no placeholders, contact details or claims we can't back.
+  const allText = JSON.stringify(spec).toLowerCase();
+  const placeholders = ["lorem ipsum", "[insert", "todo:", "xxx-", "tbd"].filter((t) => allText.includes(t));
+  add("No placeholder text", placeholders.length ? "fail" : "pass", placeholders.length ? `Found: ${placeholders.join(", ")}` : "No placeholder text found.");
+  const riskyClaims = ["guaranteed", "100% accurate", "official government", "certified by"].filter((t) => allText.includes(t));
+  add("No unverifiable claims", riskyClaims.length ? "warn" : "pass", riskyClaims.length ? `Review wording: ${riskyClaims.join(", ")}` : "No risky claims found.");
+
+  const fails = checks.filter((c) => c.status === "fail").length;
+  const warns = checks.filter((c) => c.status === "warn").length;
+  const score = Math.max(0, Math.round(100 - (fails * 100) / Math.max(checks.length, 1) - (warns * 25) / Math.max(checks.length, 1)));
+  return {
+    passed: fails === 0,
+    score,
+    checks,
+    summary: fails ? `${fails} check(s) failed, ${warns} warning(s).` : warns ? `All critical checks passed with ${warns} warning(s).` : "All checks passed.",
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/** Opens every stored file the way a customer would. Used for all products. */
+export async function checkFiles(build: Pick<BuildResult, "files" | "workbooks">): Promise<QaCheck[]> {
+  const checks: QaCheck[] = [];
+  const add = (name: string, status: QaStatus, detail: string) => checks.push({ name, status, detail });
   for (const f of build.files) {
     if (f.data.length === 0) {
       add(`${f.name}: integrity`, "fail", "File is empty.");
@@ -197,6 +223,10 @@ export async function runQa(spec: ProductSpec, build: BuildResult, opts: { categ
         const hasReadme = names.some((n) => n.endsWith("README.txt"));
         const hasLicense = names.some((n) => n.endsWith("LICENSE.txt"));
         const expected = build.files.filter((x) => x.role === "file").length + 2;
+        if (expected === 2) {
+          add(`${f.name}: opens`, names.length > 0 ? "pass" : "fail", `Valid ZIP with ${names.length} files.`);
+          continue;
+        }
         add(`${f.name}: package`, hasReadme && hasLicense && names.length === expected ? "pass" : "fail", `${names.length} files (README ${hasReadme ? "✓" : "missing"}, LICENSE ${hasLicense ? "✓" : "missing"}).`);
       }
     } catch (e) {
@@ -204,24 +234,5 @@ export async function runQa(spec: ProductSpec, build: BuildResult, opts: { categ
     }
     if (f.data.length > 400 * 1024 * 1024) add(`${f.name}: size`, "fail", "Over the 400 MB limit.");
   }
-  add("Cover image", build.images.some((i) => i.kind === "cover") ? "pass" : "fail", "Generated cover.");
-  add("Preview images", build.images.some((i) => i.kind === "preview") ? "pass" : "warn", `${build.images.filter((i) => i.kind === "preview").length} previews.`);
-
-  // Content hygiene: no placeholders, contact details or claims we can't back.
-  const allText = JSON.stringify(spec).toLowerCase();
-  const placeholders = ["lorem ipsum", "[insert", "todo:", "xxx-", "tbd"].filter((t) => allText.includes(t));
-  add("No placeholder text", placeholders.length ? "fail" : "pass", placeholders.length ? `Found: ${placeholders.join(", ")}` : "No placeholder text found.");
-  const riskyClaims = ["guaranteed", "100% accurate", "official government", "certified by"].filter((t) => allText.includes(t));
-  add("No unverifiable claims", riskyClaims.length ? "warn" : "pass", riskyClaims.length ? `Review wording: ${riskyClaims.join(", ")}` : "No risky claims found.");
-
-  const fails = checks.filter((c) => c.status === "fail").length;
-  const warns = checks.filter((c) => c.status === "warn").length;
-  const score = Math.max(0, Math.round(100 - (fails * 100) / Math.max(checks.length, 1) - (warns * 25) / Math.max(checks.length, 1)));
-  return {
-    passed: fails === 0,
-    score,
-    checks,
-    summary: fails ? `${fails} check(s) failed, ${warns} warning(s).` : warns ? `All critical checks passed with ${warns} warning(s).` : "All checks passed.",
-    checkedAt: new Date().toISOString(),
-  };
+  return checks;
 }

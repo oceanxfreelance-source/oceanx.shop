@@ -35,7 +35,7 @@ export async function enqueueJob(type: JobType, payload: Record<string, unknown>
     .from("jobs")
     .insert({
       type,
-      payload: payload as Json,
+      payload: payload as NonNullable<Json>,
       run_at: (opts.runAt ?? new Date()).toISOString(),
       priority: opts.priority ?? 100,
       max_attempts: opts.maxAttempts ?? 5,

@@ -50,7 +50,7 @@ async function runJob(job: Job): Promise<"succeeded" | "failed" | "retried"> {
       .from("jobs")
       .update({
         status: "succeeded",
-        result: (result ?? null) as Json,
+        result: (result ?? null) as NonNullable<Json>,
         finished_at: new Date().toISOString(),
         locked_until: null,
         last_error: null,
