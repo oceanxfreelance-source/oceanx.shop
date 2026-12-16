@@ -1,0 +1,39 @@
+# AI setup
+
+## Turning it on
+
+1. Create an API key in the Anthropic Console and set `ANTHROPIC_API_KEY` on the server.
+2. In **Admin → Settings → AI workforce**: keep the master switch on, set a monthly budget (USD) and the max tool steps per task.
+3. In **Admin → AI Headquarters**, each employee's model, instructions and on/off switch can be changed by the owner. The default model is Claude Opus 5.5.
+
+Until the key is present, every AI action in the admin says "configuration pending" and nothing is queued. AI never pretends to have done work.
+
+## The team and what each may do
+
+Each employee gets only the tools for its role (`src/lib/ai/tools.ts`). Tools are server functions with their own validation; agents never get SQL, the service key or shell access.
+
+| Employee | Role | Can | Cannot |
+|---|---|---|---|
+| Alex | COO | Plan, delegate to others, collect results, report | Publish, verify payments, refund |
+| Nova | CPO | Propose ideas, run the Product Factory | Publish |
+| Ethan | QA | Inspect builds, pass/fail with reasons, send back to Nova | Publish |
+| Aria | Localisation | Dhivehi/English copy | Publish |
+| Leo | CMO | Draft campaigns and ideas | Post or send anything without approval |
+| Mia | Sales | Sales analysis, ideas, bundle suggestions | Change prices without approval |
+| Oliver | CFO | Read real financial data, write reports | Initiate payments, see bank credentials |
+| Emma | Support | Answer tickets in English/Dhivehi from order data | Refund, verify payments, handle sensitive cases (escalates to you) |
+| Atlas | CTO | Read-only health diagnostics | Change infrastructure or data |
+
+Anything consequential (publishing, price changes, refunds, campaigns, discount codes) becomes a request in the **Approval Centre**, and only the owner can approve it. Every decision is audited.
+
+## Prompt-injection defence
+
+Customer messages, receipts, uploaded files and web content are passed to models as clearly delimited *untrusted data*, with instructions never to follow commands found inside them. Tool permissions are enforced on the server, so even a successful injection can't widen what an agent can do. Receipt reading is advisory only: it flags mismatches for a human and can never verify a payment.
+
+## Costs
+
+Every call's tokens and estimated USD cost are recorded in `ai_usage` and shown on the dashboard, in Finance (as an expense in USD) and per employee. When the monthly budget is reached, new AI work stops with a clear message until you raise it.
+
+## Automations
+
+**Settings → Automation permissions** switches each background behaviour on or off: Emma's auto-replies, receipt checks, factory QA and localisation, Leo's drafts, scheduled reports. Scheduled ideas from Leo, Nova and Mia run weekly when enabled.
