@@ -122,7 +122,7 @@ export function safeStem(name: string, fallback = "file") {
 }
 
 export function safeSheetName(name: string, used: Set<string>) {
-  let base = name.replace(/[\\/?*[\]:']/g, "").trim().slice(0, 28) || "Sheet";
+  const base = name.replace(/[\\/?*[\]:']/g, "").trim().slice(0, 28) || "Sheet";
   let candidate = base;
   let i = 2;
   while (used.has(candidate.toLowerCase())) candidate = `${base.slice(0, 25)} ${i++}`;

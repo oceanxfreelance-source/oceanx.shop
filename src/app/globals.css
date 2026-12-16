@@ -1,26 +1,146 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-thaana: "MV Faseyha", "Faruma", "MV Boli", "Noto Sans Thaana", var(--font-sans);
+  --color-ink: #0a0a0a;
+  --color-accent: #0891b2;
+  --color-accent-strong: #0e7490;
+  --color-accent-soft: #ecfeff;
+  --color-line: #f0efee;
+  --radius-card: 20px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body {
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+::selection {
+  background: #cffafe;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Dhivehi (Thaana) text is right-to-left */
+.dv {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-thaana);
+  line-height: 1.9;
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1200px] px-5 sm:px-8;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14.5px] font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-stone-200 bg-white px-5 py-2.5 text-[14.5px] font-semibold text-ink transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-[14.5px] font-semibold text-white transition hover:bg-cyan-800 disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-[14.5px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-3.5 py-1.5 text-[13px];
+  }
+  .input {
+    @apply w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[14px] text-ink outline-none transition placeholder:text-stone-400 focus:border-stone-400 focus:ring-4 focus:ring-stone-100;
+  }
+  .label {
+    @apply mb-1.5 block text-[12.5px] font-semibold text-stone-700;
+  }
+  .card {
+    @apply rounded-[20px] border border-line bg-white;
+  }
+  .panel {
+    @apply rounded-[18px] border border-line bg-white p-5;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold;
+  }
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border border-cyan-100 bg-accent-soft px-3 py-1.5 text-[12.5px] font-semibold text-accent-strong;
+  }
+  .h-display {
+    @apply font-bold tracking-[-0.045em];
+  }
+  .muted {
+    @apply text-stone-500;
+  }
+  .table {
+    @apply w-full text-left text-[13.5px];
+  }
+  .table th {
+    @apply border-b border-line px-3 py-2.5 text-[11.5px] font-semibold tracking-wide text-stone-500 uppercase;
+  }
+  .table td {
+    @apply border-b border-stone-100 px-3 py-3 align-top;
+  }
+  .prose-ox {
+    @apply text-[15px] leading-relaxed text-stone-700;
+  }
+  .prose-ox h2 {
+    @apply mt-6 mb-2 text-xl font-bold tracking-tight text-ink;
+  }
+  .prose-ox h3 {
+    @apply mt-5 mb-2 text-lg font-semibold text-ink;
+  }
+  .prose-ox p {
+    @apply mb-3;
+  }
+  .prose-ox ul {
+    @apply mb-3 list-disc pl-5;
+  }
+  .prose-ox ol {
+    @apply mb-3 list-decimal pl-5;
+  }
+  .prose-ox li {
+    @apply mb-1;
+  }
+  .prose-ox strong {
+    @apply font-semibold text-ink;
+  }
+  .prose-ox code {
+    @apply rounded bg-stone-100 px-1 py-0.5 text-[13px];
+  }
+  .prose-ox a {
+    @apply text-accent-strong underline;
+  }
+  .prose-ox table {
+    @apply mb-3 w-full text-sm;
+  }
+  .prose-ox th,
+  .prose-ox td {
+    @apply border border-stone-200 px-2 py-1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Product cover gradients (same palette as generated covers) */
+.g-ocean { background: linear-gradient(135deg, #0f172a, #0e7490); }
+.g-forest { background: linear-gradient(135deg, #14532d, #15803d); }
+.g-sunset { background: linear-gradient(135deg, #1c1917, #c2410c); }
+.g-midnight { background: linear-gradient(135deg, #0a0a0a, #4338ca); }
+.g-royal { background: linear-gradient(135deg, #3b0764, #be185d); }
+.g-sand { background: linear-gradient(135deg, #1c1917, #a16207); }
+.g-slate { background: linear-gradient(135deg, #1e293b, #475569); }
+.g-coral { background: linear-gradient(135deg, #4c0519, #e11d48); }
+
+.hero-bg {
+  background:
+    radial-gradient(900px 400px at 85% 0%, #ecfeff 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(700px 380px at 0% 100%, #f5f5f4 0%, #fff 70%);
+}
+.text-gradient {
+  background: linear-gradient(90deg, #0a0a0a, #0e7490);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
