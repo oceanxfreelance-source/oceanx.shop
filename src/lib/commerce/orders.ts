@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { env } from "@/lib/env";
+import { env, integrationStatus } from "@/lib/env";
 import { formatMoney, type Currency } from "@/lib/money";
 import { queueEmail } from "@/lib/email/send";
 import { enqueueJob } from "@/lib/jobs/queue";
@@ -241,7 +241,7 @@ export async function submitReceipt(input: {
   });
 
   const automation = await getSetting("automation.permissions");
-  if (automation.receipt_ai_check) {
+  if (automation.receipt_ai_check && integrationStatus().anthropic) {
     await enqueueJob("receipt.analyze", { receiptId: receipt.id }, { priority: 60, maxAttempts: 3 });
   }
 
