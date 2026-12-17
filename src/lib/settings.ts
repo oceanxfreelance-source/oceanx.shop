@@ -41,6 +41,15 @@ export const aiSettingsSchema = z.object({
 });
 export type AiSettings = z.infer<typeof aiSettingsSchema>;
 
+export const EMPLOYEE_SLUGS = ["alex", "nova", "atlas", "emma", "leo", "oliver", "mia", "aria", "ethan"] as const;
+
+export const teamSettingsSchema = z.object({
+  daily_standup_enabled: z.boolean(),
+  standup_attendees: z.array(z.enum(EMPLOYEE_SLUGS)).min(2).max(9),
+  messages_to_ceo_per_day: z.number().int().min(0).max(20),
+});
+export type TeamSettings = z.infer<typeof teamSettingsSchema>;
+
 const defaults = {
   "store.info": {
     name: "OceanX Digital",
@@ -62,6 +71,7 @@ const defaults = {
   "downloads.settings": { link_ttl_seconds: 300 },
   "email.settings": { from_name: "OceanX Digital", reply_to: null as string | null },
   "ideas.settings": { weekly_ideas_enabled: true, ideas_per_run: 5 },
+  "team.settings": { daily_standup_enabled: true, standup_attendees: ["alex", "oliver", "mia", "emma", "leo", "atlas"], messages_to_ceo_per_day: 3 } as TeamSettings,
 };
 
 type SettingKey = keyof typeof defaults;

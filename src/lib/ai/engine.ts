@@ -9,6 +9,7 @@ import { recordUsage, estimateCostUsd } from "./usage";
 import { assertAiAvailable, AiRefusalError } from "./structured";
 import { buildSystemPrompt, getEmployeeById, type AiEmployee } from "./employees";
 import { executeTool, toolDefinitions, type ToolContext } from "./tools";
+import { memoryPrompt } from "./memory";
 import { completeTask, failTask, logActivity, saveTaskOutput, startTask } from "./tasks";
 
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
@@ -46,6 +47,9 @@ export async function runAgent(opts: {
   const { employee } = opts;
   const tools = toolDefinitions(employee);
   const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [{ type: "text", text: buildSystemPrompt(employee), cache_control: { type: "ephemeral" } }];
+  // Memory changes more often than the role prompt, so it goes after the cached block.
+  const memory = await memoryPrompt(employee);
+  if (memory) system.push({ type: "text", text: memory });
   const messages: BetaMessageParam[] = [...opts.history];
   const newMessages: BetaMessageParam[] = [];
   const toolEvents: ToolEvent[] = [];
@@ -240,7 +244,7 @@ export async function synthesizeTask(taskId: string) {
 // ---------------------------------------------------------------------------
 
 /** Rebuild API history from stored messages (raw content replayed unchanged). */
-async function conversationHistory(conversationId: string, limit = 40) {
+export async function conversationHistory(conversationId: string, limit = 40) {
   const { data } = await createServiceClient().from("ai_messages").select("role, content, api_content, task_id").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(limit);
   const rows = (data ?? []).reverse();
   const history: BetaMessageParam[] = [];
@@ -261,6 +265,12 @@ async function conversationHistory(conversationId: string, limit = 40) {
     if (prev && prev.role === "user" && m.role === "user" && typeof prev.content === "string" && typeof m.content === "string") {
       prev.content = `${prev.content}\n\n${m.content}`;
     } else merged.push({ ...m });
+  }
+  // A conversation the employee started (message_ceo) opens with their own plain-text message:
+  // keep it, with a note in front, instead of dropping it.
+  const first = merged[0];
+  if (first && first.role === "assistant" && Array.isArray(first.content) && (first.content as { type: string }[]).every((b) => b.type === "text")) {
+    merged.unshift({ role: "user", content: "[System note] You started this conversation by messaging the CEO. Their replies follow." });
   }
   while (merged.length && merged[0].role !== "user") merged.shift();
   // Never start with a dangling tool_result turn.

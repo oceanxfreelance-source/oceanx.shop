@@ -25,6 +25,8 @@ const MAP: Record<string, [string, string]> = {
   // factory
   queued: ["Queued", "stone"], planning: ["Planning", "cyan"], generating: ["Generating", "cyan"], quality_check: ["QA", "cyan"], revising: ["Revising", "violet"],
   // ideas
+  // meetings
+  summarizing: ["Writing minutes", "cyan"], concluded: ["Concluded", "green"],
   proposed: ["Proposed", "amber"], in_production: ["In production", "cyan"], built: ["Built", "green"],
   // support
   open: ["Open", "amber"], ai_answered: ["AI answered", "cyan"], awaiting_customer: ["Awaiting customer", "blue"], escalated: ["Escalated", "red"],

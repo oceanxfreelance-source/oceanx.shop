@@ -80,3 +80,32 @@ export async function taskControlAction(_: ActionState, formData: FormData): Pro
     return { ok: true, message: op === "cancel" ? "Task cancelled." : "Task queued again." };
   });
 }
+
+/** The CEO teaches the team something (company-wide) or one employee. */
+export async function addMemoryAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  return adminAction(async (admin) => {
+    const d = z
+      .object({ employeeId: z.string().uuid().optional().or(z.literal("")), content: z.string().trim().min(3, "Write the note (3+ characters).").max(1000) })
+      .parse(Object.fromEntries(formData));
+    if (/\b(password|passcode|otp|api[ _-]?key|secret key|access token)\b/i.test(d.content)) return { error: "Don't store passwords or keys in team memory." };
+    const { saveMemory } = await import("@/lib/ai/memory");
+    const id = await saveMemory({ employeeId: d.employeeId || null, content: d.content, source: "ceo", byUser: admin.user.id });
+    await audit({ actorId: admin.user.id, action: "ai_memory.added", entityType: "ai_memory", entityId: id, after: { employee_id: d.employeeId || null, content: d.content } });
+    revalidatePath("/admin/ai", "layout");
+    return { ok: true, message: d.employeeId ? "Noted. They'll remember it." : "Noted. The whole team will remember it." };
+  }, { ownerOnly: true });
+}
+
+export async function deleteMemoryAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  return adminAction(async (admin) => {
+    const id = z.string().uuid().parse(formData.get("id"));
+    const supabase = createServiceClient();
+    const { data: before } = await supabase.from("ai_memories").select("employee_id, content, source").eq("id", id).maybeSingle();
+    if (!before) return { error: "Note not found." };
+    const { error } = await supabase.from("ai_memories").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    await audit({ actorId: admin.user.id, action: "ai_memory.deleted", entityType: "ai_memory", entityId: id, before });
+    revalidatePath("/admin/ai", "layout");
+    return { ok: true, message: "Forgotten." };
+  }, { ownerOnly: true });
+}

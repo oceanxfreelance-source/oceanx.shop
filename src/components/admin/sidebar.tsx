@@ -3,14 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, BadgeCheck, Bot, Boxes, ClipboardList, CreditCard, Factory, FileClock, Home, LayoutDashboard, Lightbulb,
-  LifeBuoy, Mail, Megaphone, Menu, Percent, Settings, ShoppingBag, Tags, Users, Wallet,
+  LifeBuoy, Mail, Megaphone, Menu, MessagesSquare, Percent, Settings, ShoppingBag, Tags, Users, Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/logo";
 
 const GROUPS: { title: string; items: [string, string, React.ComponentType<{ className?: string }>, string?][] }[] = [
   { title: "Overview", items: [["/admin", "Dashboard", LayoutDashboard], ["/admin/approvals", "Approvals", BadgeCheck, "approvals"], ["/admin/ideas", "Ideas inbox", Lightbulb, "ideas"]] },
-  { title: "AI company", items: [["/admin/ai", "AI Headquarters", Bot], ["/admin/tasks", "Tasks", ClipboardList], ["/admin/factory", "Product Factory", Factory]] },
+  { title: "AI company", items: [["/admin/ai", "AI Headquarters", Bot], ["/admin/meetings", "Meetings", MessagesSquare], ["/admin/tasks", "Tasks", ClipboardList], ["/admin/factory", "Product Factory", Factory]] },
   { title: "Catalogue", items: [["/admin/products", "Products", Boxes], ["/admin/categories", "Categories", Tags], ["/admin/homepage", "Homepage", Home]] },
   { title: "Sales", items: [["/admin/orders", "Orders", ShoppingBag], ["/admin/payments", "Payments", CreditCard, "payments"], ["/admin/customers", "Customers", Users], ["/admin/discounts", "Discounts", Percent]] },
   { title: "Customers & growth", items: [["/admin/support", "Support", LifeBuoy, "support"], ["/admin/marketing", "Marketing", Megaphone], ["/admin/emails", "Email logs", Mail]] },
