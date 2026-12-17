@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { errorMessage } from "@/lib/utils";
-import { fallbackParams, getAnthropic } from "./client";
+import { apiModel, fallbackParams, getAnthropic, normalizeModel } from "./client";
 import { recordUsage, estimateCostUsd } from "./usage";
 import { assertAiAvailable, AiRefusalError } from "./structured";
 import { buildSystemPrompt, getEmployeeById, type AiEmployee } from "./employees";
@@ -43,7 +43,7 @@ export async function runAgent(opts: {
   purpose: string;
 }): Promise<AgentResult> {
   const settings = await assertAiAvailable();
-  const client = getAnthropic();
+  const client = await getAnthropic();
   const { employee } = opts;
   const tools = toolDefinitions(employee);
   const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [{ type: "text", text: buildSystemPrompt(employee), cache_control: { type: "ephemeral" } }];
@@ -62,7 +62,7 @@ export async function runAgent(opts: {
     let message: Anthropic.Beta.Messages.BetaMessage;
     try {
       const stream = client.beta.messages.stream({
-        model: employee.model,
+        model: apiModel(employee.model),
         max_tokens: employee.max_tokens,
         system,
         thinking: { type: "adaptive" },
@@ -76,7 +76,7 @@ export async function runAgent(opts: {
       await recordUsage({ model: employee.model, employeeId: employee.id, taskId: opts.ctx.taskId, conversationId: opts.ctx.conversationId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });
       throw err;
     }
-    const served = message.model ?? employee.model;
+    const served = normalizeModel(message.model ?? employee.model);
     costUsd += estimateCostUsd(served, message.usage);
     await recordUsage({ model: served, usage: message.usage, employeeId: employee.id, taskId: opts.ctx.taskId, conversationId: opts.ctx.conversationId, purpose: opts.purpose, latencyMs: Date.now() - started, success: message.stop_reason !== "refusal" });
     stopReason = message.stop_reason;

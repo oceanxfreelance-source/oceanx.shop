@@ -95,7 +95,9 @@ export default async function Settings() {
         </Section>
 
         <Section title="AI workforce">
-          {!integ.anthropic && <div className="mb-3"><Notice tone="warn">ANTHROPIC_API_KEY is not set — configuration pending. AI employees can’t run until it’s added on the server.</Notice></div>}
+          {!integ.anthropic && <div className="mb-3"><Notice tone="warn">No AI provider — configuration pending. On Vercel, AI runs through Vercel AI Gateway automatically; elsewhere set AI_GATEWAY_API_KEY or ANTHROPIC_API_KEY on the server.</Notice></div>}
+          {integ.aiProvider === "gateway" && <p className="mb-3 text-[12.5px] text-stone-600">AI runs through <strong>Vercel AI Gateway</strong>, using your Vercel team’s monthly free AI credit (no key needed). When it’s used up, AI pauses until next month unless you buy credit in Vercel. Haiku is the cheapest model and makes the credit last longest.</p>}
+          {integ.aiProvider === "anthropic" && <p className="mb-3 text-[12.5px] text-stone-600">AI runs directly on your Anthropic API key (billed by Anthropic).</p>}
           <ActionForm action={saveAiSettingsAction}>
             <fieldset disabled={lock} className="space-y-2">
               <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="enabled" defaultChecked={ai.enabled} className="size-4 accent-cyan-600" />AI employees enabled (master switch)</label>

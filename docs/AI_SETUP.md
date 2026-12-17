@@ -2,11 +2,16 @@
 
 ## Turning it on
 
-1. Create an API key in the Anthropic Console and set `ANTHROPIC_API_KEY` on the server.
-2. In **Admin → Settings → AI workforce**: keep the master switch on, set a monthly budget (USD) and the max tool steps per task.
-3. In **Admin → AI Headquarters**, each employee's model, instructions and on/off switch can be changed by the owner. The default model is Claude Opus 5.5.
+AI requests take one of two routes (`src/lib/ai/client.ts`):
 
-Until the key is present, every AI action in the admin says "configuration pending" and nothing is queued. AI never pretends to have done work.
+- **Vercel AI Gateway (free to start, no key).** On a Vercel deployment the app authenticates to AI Gateway with the project's OIDC token, so nothing needs to be configured. Usage comes out of the Vercel team's monthly free AI Gateway credit. When it is used up, requests return 402: the job fails with a clear message and AI resumes when the credit renews, or once credit is bought in Vercel (buying credit moves the team to the paid tier for good). Free-tier requests are rate limited and limited to a subset of models. Outside Vercel, set `AI_GATEWAY_API_KEY` to use the gateway.
+- **Anthropic directly.** If `ANTHROPIC_API_KEY` is set, it takes priority and requests go straight to Anthropic, billed to that key.
+
+1. Deploy on Vercel (or set one of the keys above).
+2. In **Admin → Settings → AI workforce**: keep the master switch on, set a monthly budget (USD) and the max tool steps per task. The page shows which route is active.
+3. In **Admin → AI Headquarters**, each employee's model, instructions and on/off switch can be changed by the owner. The default model is Claude Haiku 5.5, the lowest-cost one, so free credit lasts longest. Larger models give better products but use credit much faster.
+
+Without a provider, every AI action in the admin says "configuration pending" and nothing is queued. AI never pretends to have done work.
 
 ## The team and what each may do
 

@@ -1,9 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { AuthenticationError, BadRequestError, NotFoundError, PermissionDeniedError } from "@anthropic-ai/sdk";
+import { APIError, AuthenticationError, BadRequestError, NotFoundError, PermissionDeniedError } from "@anthropic-ai/sdk";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/lib/supabase/database.types";
-import { AiNotConfiguredError } from "@/lib/ai/client";
+import { AiNotConfiguredError, aiProvider } from "@/lib/ai/client";
 import { AiDisabledError, AiRefusalError } from "@/lib/ai/structured";
 import type { JobType } from "./queue";
 
@@ -28,7 +28,13 @@ function permanentIfUnfixable<T>(fn: () => Promise<T>) {
     if (err instanceof AiNotConfiguredError || err instanceof AiDisabledError || err instanceof AiRefusalError) throw new PermanentJobError(err.message);
     if (err instanceof Error && /budget of US\$/.test(err.message)) throw new PermanentJobError(err.message);
     // A wrong key, missing access or an invalid request fails the same way on every retry.
-    if (err instanceof AuthenticationError) throw new PermanentJobError("The Anthropic API key was rejected (401). Check ANTHROPIC_API_KEY in your Vercel environment variables, then redeploy.");
+    if (err instanceof AuthenticationError) {
+      throw new PermanentJobError(aiProvider() === "gateway"
+        ? "Vercel AI Gateway rejected the request (401). Check AI Gateway is enabled for this Vercel team, then try again."
+        : "The Anthropic API key was rejected (401). Check ANTHROPIC_API_KEY in your Vercel environment variables, then redeploy.");
+    }
+    // 402 from AI Gateway: the free monthly credit (or a budget) is used up. Retrying won't help.
+    if (err instanceof APIError && err.status === 402) throw new PermanentJobError("The free monthly AI credit is used up (Vercel AI Gateway, 402). AI resumes when it renews next month, or sooner if you buy AI Gateway credit in Vercel.");
     if (err instanceof PermissionDeniedError || err instanceof NotFoundError || err instanceof BadRequestError) throw new PermanentJobError(`The AI request was refused (${err.status}): ${err.message}`);
     throw err;
   });
@@ -63,7 +69,7 @@ export const jobHandlers: Record<JobType, Handler> = {
   },
   "meeting.standup": async () => {
     const { integrationStatus } = await import("@/lib/env");
-    if (!integrationStatus().anthropic) return { skipped: "AI not configured (ANTHROPIC_API_KEY)" };
+    if (!integrationStatus().anthropic) return { skipped: "AI not configured (no AI provider)" };
     const { startDailyStandup } = await import("@/lib/ai/meetings");
     return startDailyStandup();
   },

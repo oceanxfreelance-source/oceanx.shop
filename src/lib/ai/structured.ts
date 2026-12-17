@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type Anthropic from "@anthropic-ai/sdk";
-import { fallbackParams, getAnthropic } from "./client";
+import { apiModel, fallbackParams, getAnthropic, normalizeModel } from "./client";
 import { assertWithinBudget, recordUsage } from "./usage";
 import { getSetting } from "@/lib/settings";
 import { errorMessage } from "@/lib/utils";
@@ -49,7 +49,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   extraSystem?: string;
 }): Promise<{ data: z.infer<S>; costUsd: number; model: string }> {
   await assertAiAvailable();
-  const client = getAnthropic();
+  const client = await getAnthropic();
   const model = opts.employee.model;
   const started = Date.now();
   const memory = await memoryPrompt(opts.employee);
@@ -59,7 +59,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   let message: Anthropic.Beta.Messages.BetaMessage;
   try {
     const stream = client.beta.messages.stream({
-      model,
+      model: apiModel(model),
       max_tokens: opts.maxTokens ?? Math.max(opts.employee.max_tokens, 16000),
       system,
       thinking: { type: "adaptive" },
@@ -73,7 +73,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
     throw err;
   }
 
-  const servedModel = message.model ?? model;
+  const servedModel = normalizeModel(message.model ?? model);
   const fail = async (msg: string, ErrorClass: new (m: string) => Error = Error) => {
     await recordUsage({ model: servedModel, usage: message.usage, employeeId: opts.employee.id, taskId: opts.taskId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: msg });
     throw new ErrorClass(msg);

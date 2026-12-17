@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { normalizeModel } from "./client";
 
 /** USD per million tokens (Anthropic first-party list prices). */
 const PRICES: Record<string, { input: number; output: number; cacheRead: number }> = {
@@ -19,7 +20,7 @@ export interface UsageLike {
 }
 
 export function estimateCostUsd(model: string, usage: UsageLike) {
-  const p = PRICES[model] ?? PRICES["claude-opus-5-5"];
+  const p = PRICES[normalizeModel(model)] ?? PRICES["claude-opus-5-5"];
   const input = usage.input_tokens ?? 0;
   const output = usage.output_tokens ?? 0;
   const cacheRead = usage.cache_read_input_tokens ?? 0;
