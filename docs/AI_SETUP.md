@@ -5,7 +5,7 @@
 AI requests go to the first configured provider (`src/lib/ai/client.ts`):
 
 1. **Anthropic** — `ANTHROPIC_API_KEY`. Claude, billed by Anthropic.
-2. **Google Gemini, free tier** — `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com) (no card). Uses `gemini-3.8-flash` unless `GEMINI_MODEL` is set. Requests are translated to Gemini's OpenAI-compatible API (`src/lib/ai/gemini.ts`); tools, structured output and meetings work the same. Cost is recorded as $0. Free-tier content may be used by Google to improve its products, so on this route **customer receipts and support messages are never sent to the AI** (receipt pre-checks and support auto-replies are skipped; you handle those manually). Free-tier rate limits apply: a 429 makes the job retry later.
+2. **Google Gemini, free tier** — `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com) (no card). Uses `gemini-flash-latest` unless `GEMINI_MODEL` is set; when Google says a model is busy (503/429), the next free model is tried automatically. Requests are translated to Gemini's OpenAI-compatible API (`src/lib/ai/gemini.ts`); tools, structured output and meetings work the same. Cost is recorded as $0. Free-tier content may be used by Google to improve its products, so on this route **customer receipts and support messages are never sent to the AI** (receipt pre-checks and support auto-replies are skipped; you handle those manually). Free-tier rate limits apply: a 429 makes the job retry later.
 3. **Vercel AI Gateway** — `AI_GATEWAY_API_KEY`. Claude through Vercel (Vercel requires a card on file even for its free credit).
 
 Per-employee model choices apply to the Claude routes; on Gemini every employee uses the Gemini model.
