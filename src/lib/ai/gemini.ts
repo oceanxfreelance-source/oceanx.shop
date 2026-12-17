@@ -15,8 +15,12 @@ import type Anthropic from "@anthropic-ai/sdk";
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
 /** Other free models tried in order when one is overloaded (503), rate limited (429) or slow. */
-export const GEMINI_BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
-const ATTEMPT_TIMEOUT_MS = 90_000;
+export const GEMINI_BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"];
+/** Per model, and in total: a request must finish well inside Vercel's 300 s function limit. */
+const ATTEMPT_TIMEOUT_MS = 45_000;
+const TOTAL_BUDGET_MS = 150_000;
+/** Statuses where another model may succeed: busy, rate limited, server error, or this model retired/unavailable. */
+const TRY_NEXT = [404, 429, 500, 502, 503, 504];
 /** Gemini Flash models cap a single answer at 65,536 tokens. */
 const MAX_OUTPUT_TOKENS = 65536;
 
@@ -117,14 +121,17 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
   const models = [model, ...GEMINI_BACKUP_MODELS.filter((m) => m !== model)];
   let raw = "";
   let lastError: GeminiError | null = null;
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   for (const m of models) {
+    const left = deadline - Date.now();
+    if (left < 5_000) break;
     body.model = m;
     try {
       const res = await fetch(`${GEMINI_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, left)),
       });
       raw = await res.text();
       if (res.ok) {
@@ -138,13 +145,13 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
       } catch {}
       lastError = new GeminiError(res.status, `Gemini request failed (${res.status}): ${detail}`);
       // Busy or rate limited: try the next free model. Anything else (bad key, bad request) won't improve.
-      if (![429, 500, 502, 503, 504].includes(res.status)) throw lastError;
+      if (!TRY_NEXT.includes(res.status)) throw lastError;
     } catch (err) {
-      if (err instanceof GeminiError && ![429, 500, 502, 503, 504].includes(err.status)) throw err;
+      if (err instanceof GeminiError && !TRY_NEXT.includes(err.status)) throw err;
       if (!(err instanceof GeminiError)) lastError = new GeminiError(504, `Gemini did not answer in time (${m}).`);
     }
   }
-  if (lastError) throw lastError;
+  if (lastError) throw lastError.status === 404 ? new GeminiError(503, `All free Gemini models are unavailable right now. Last error: ${lastError.message}`) : lastError;
   const data = JSON.parse(raw) as {
     model?: string;
     choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: OAIToolCall[] } }[];
