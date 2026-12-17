@@ -73,11 +73,11 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     const { getEmployeeBySlug } = await import("@/lib/ai/employees");
     // Every free model busy: the last error comes back (the job then retries later).
     requests.length = 0;
-    answers = [503, 503, 503, 429];
+    answers = [503, 404, 503, 503, 429];
     const err = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" }).catch((e) => e);
     expect(err).toBeInstanceOf(GeminiError);
     expect(err.status).toBe(429);
-    expect(requests.map((r) => r.model)).toEqual(["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]);
+    expect(requests.map((r) => r.model)).toEqual(["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"]);
     // A rejected key is not retried on other models.
     requests.length = 0;
     answers = [403];

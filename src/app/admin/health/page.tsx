@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Health() {
   const h = await getSystemHealth();
   const tone = { ok: "ok", warning: "warn", critical: "error" } as const;
-  const INTEG: Record<string, string> = { anthropic: "Anthropic (AI employees)", resend: "Resend (email sending)", resendWebhook: "Resend webhook (delivery events)", cron: "Cron secret (scheduled jobs)", downloadSecret: "Download token secret" };
+  const INTEG: Record<string, string> = { anthropic: "AI employees", resend: "Resend (email sending)", resendWebhook: "Resend webhook (delivery events)", cron: "Cron secret (scheduled jobs)", downloadSecret: "Download token secret" };
   return (
     <div className="space-y-6">
       <PageHeader title="System health" subtitle={`Live diagnostics · checked ${formatDateTime(h.checkedAt)}`} actions={<a href="/admin/health" className="btn-ghost btn-sm">Re-check</a>} />
@@ -25,8 +25,8 @@ export default async function Health() {
           {h.findings.length ? <ul className="space-y-2">{h.findings.map((f, i) => <li key={i}><Notice tone={tone[f.severity]}><b className="uppercase text-[11px] tracking-wide">{f.area}</b> · {f.message}</Notice></li>)}</ul> : <Empty>No issues found.</Empty>}
         </Section>
         <Section title="Integrations">
-          <ul className="divide-y divide-stone-100">{Object.entries(h.integrations).map(([k, v]) => (
-            <li key={k} className="flex justify-between py-2.5 text-[14px]"><span>{INTEG[k] ?? k}</span><span className={v ? "font-semibold text-green-700" : "font-semibold text-amber-700"}>{v ? "Configured" : "Configuration pending"}</span></li>
+          <ul className="divide-y divide-stone-100">{Object.entries(h.integrations).filter(([k]) => k !== "aiProvider").map(([k, v]) => (
+            <li key={k} className="flex justify-between py-2.5 text-[14px]"><span>{INTEG[k] ?? k}</span><span className={v ? "font-semibold text-green-700" : "font-semibold text-amber-700"}>{v ? (k === "anthropic" ? `Configured (${({ gemini: "Google Gemini, free", anthropic: "Anthropic Claude", gateway: "Vercel AI Gateway" } as Record<string, string>)[String(h.integrations.aiProvider)] ?? "on"})` : "Configured") : "Configuration pending"}</span></li>
           ))}</ul>
           <p className="mt-3 text-[12px] text-stone-500">Keys are set as environment variables on the server (see docs/ENVIRONMENT.md). Values are never shown here.</p>
         </Section>
