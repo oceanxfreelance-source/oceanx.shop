@@ -39,3 +39,7 @@ Email logs show "accepted" when Resend takes a message and "delivered" only afte
 - [ ] Resend domain verified and webhook connected
 - [ ] AI monthly budget set before adding `ANTHROPIC_API_KEY`
 - [ ] Backups confirmed (see [BACKUP.md](BACKUP.md))
+
+## First owner account without SQL (optional)
+
+Set `OWNER_BOOTSTRAP_USERNAME` (e.g. `admin`) and `OWNER_BOOTSTRAP_PASSWORD` (at least 12 characters, not only digits) in the Vercel production environment and redeploy. During the build, `scripts/bootstrap-owner.mjs` creates that account, already confirmed, and makes it the owner, **only if the store has no owner yet**. Sign in on `/login` with the username. Then delete both variables. Usernames map to `<username>@users.oceanx.local`; that domain can't be used on the public sign-up form, and an account pre-registered with it gets its password reset by the setup.
