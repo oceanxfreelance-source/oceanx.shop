@@ -13,7 +13,10 @@ import type Anthropic from "@anthropic-ai/sdk";
  */
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+/** Other free models tried in order when one is overloaded (503), rate limited (429) or slow. */
+export const GEMINI_BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const ATTEMPT_TIMEOUT_MS = 90_000;
 /** Gemini Flash models cap a single answer at 65,536 tokens. */
 const MAX_OUTPUT_TOKENS = 65536;
 
@@ -111,21 +114,37 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
     body.response_format = { type: "json_schema", json_schema: { name: "output", schema: format.schema, strict: true } };
   }
 
-  const res = await fetch(`${GEMINI_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(5 * 60 * 1000),
-  });
-  const raw = await res.text();
-  if (!res.ok) {
-    let detail = raw.slice(0, 400);
+  const models = [model, ...GEMINI_BACKUP_MODELS.filter((m) => m !== model)];
+  let raw = "";
+  let lastError: GeminiError | null = null;
+  for (const m of models) {
+    body.model = m;
     try {
-      const j = JSON.parse(raw);
-      detail = (Array.isArray(j) ? j[0] : j)?.error?.message ?? detail;
-    } catch {}
-    throw new GeminiError(res.status, `Gemini request failed (${res.status}): ${detail}`);
+      const res = await fetch(`${GEMINI_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      });
+      raw = await res.text();
+      if (res.ok) {
+        lastError = null;
+        break;
+      }
+      let detail = raw.slice(0, 400);
+      try {
+        const j = JSON.parse(raw);
+        detail = (Array.isArray(j) ? j[0] : j)?.error?.message ?? detail;
+      } catch {}
+      lastError = new GeminiError(res.status, `Gemini request failed (${res.status}): ${detail}`);
+      // Busy or rate limited: try the next free model. Anything else (bad key, bad request) won't improve.
+      if (![429, 500, 502, 503, 504].includes(res.status)) throw lastError;
+    } catch (err) {
+      if (err instanceof GeminiError && ![429, 500, 502, 503, 504].includes(err.status)) throw err;
+      if (!(err instanceof GeminiError)) lastError = new GeminiError(504, `Gemini did not answer in time (${m}).`);
+    }
   }
+  if (lastError) throw lastError;
   const data = JSON.parse(raw) as {
     model?: string;
     choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: OAIToolCall[] } }[];

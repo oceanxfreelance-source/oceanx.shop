@@ -18,7 +18,7 @@ describe("AI provider selection", () => {
   it("uses free Gemini with a Gemini key, whatever the employee's Claude model", () => {
     only({ GEMINI_API_KEY: "k" });
     expect(aiProvider()).toBe("gemini");
-    expect(effectiveModel("claude-opus-5-5")).toBe("gemini-3.8-flash");
+    expect(effectiveModel("claude-opus-5-5")).toBe("gemini-flash-latest");
     only({ GEMINI_API_KEY: "k", GEMINI_MODEL: "gemini-3.5-flash-lite" });
     expect(effectiveModel("claude-opus-5-5")).toBe("gemini-3.5-flash-lite");
   });

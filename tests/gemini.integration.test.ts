@@ -46,7 +46,7 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     expect(result.text).toBe("All systems look healthy.");
     expect(result.costUsd).toBe(0);
     expect(result.toolEvents.map((e) => [e.name, e.ok])).toEqual([["get_system_health", true]]);
-    expect(requests[0]).toMatchObject({ model: "gemini-3.8-flash", tool_choice: "auto" });
+    expect(requests[0]).toMatchObject({ model: "gemini-flash-latest", tool_choice: "auto" });
     expect((requests[0].tools as { function: { name: string } }[]).map((t) => t.function.name)).toContain("get_system_health");
     // Second request replays the tool call with its thought signature, then the tool result.
     const msgs = requests[1].messages as { role: string; tool_calls?: { extra_content?: unknown }[]; tool_call_id?: string }[];
@@ -71,9 +71,28 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     const { structuredCall } = await import("@/lib/ai/structured");
     const { GeminiError } = await import("@/lib/ai/gemini");
     const { getEmployeeBySlug } = await import("@/lib/ai/employees");
-    answers = [429];
+    // Every free model busy: the last error comes back (the job then retries later).
+    requests.length = 0;
+    answers = [503, 503, 503, 429];
     const err = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" }).catch((e) => e);
     expect(err).toBeInstanceOf(GeminiError);
     expect(err.status).toBe(429);
+    expect(requests.map((r) => r.model)).toEqual(["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]);
+    // A rejected key is not retried on other models.
+    requests.length = 0;
+    answers = [403];
+    const denied = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" }).catch((e) => e);
+    expect(denied.status).toBe(403);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("moves to the next free model when one is overloaded", async () => {
+    const { structuredCall } = await import("@/lib/ai/structured");
+    const { getEmployeeBySlug } = await import("@/lib/ai/employees");
+    requests.length = 0;
+    answers = [503, { model: "gemini-3.6-flash", choices: [{ finish_reason: "stop", message: { content: '{"a":"ok"}' } }], usage: { prompt_tokens: 5, completion_tokens: 3 } }];
+    const out = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" });
+    expect(out.data).toEqual({ a: "ok" });
+    expect(out.model).toBe("gemini-3.6-flash");
   });
 });
