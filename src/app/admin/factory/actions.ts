@@ -14,7 +14,7 @@ export async function startFactoryAction(_: ActionState, formData: FormData): Pr
   let projectId = "";
   const r = await adminAction(async (admin) => {
     const idea = z.string().trim().min(10, "Describe the product in at least a sentence.").max(4000).parse(formData.get("idea"));
-    if (!integrationStatus().anthropic) return { error: "AI is not configured (ANTHROPIC_API_KEY). Nothing was started." };
+    if (!integrationStatus().anthropic) return { error: "AI is not configured (GEMINI_API_KEY). Nothing was started." };
     await assertAiAvailable();
     const p = await startFactoryProject({ idea, createdBy: admin.user.id });
     await audit({ actorId: admin.user.id, action: "factory.started", entityType: "factory_project", entityId: p.projectId });
@@ -30,7 +30,7 @@ export async function factoryControlAction(_: ActionState, formData: FormData): 
     const id = z.string().uuid().parse(formData.get("projectId"));
     const op = z.enum(["retry", "cancel"]).parse(formData.get("op"));
     if (op === "retry") {
-      if (!integrationStatus().anthropic) return { error: "AI is not configured (ANTHROPIC_API_KEY)." };
+      if (!integrationStatus().anthropic) return { error: "AI is not configured (GEMINI_API_KEY)." };
       await retryFactoryProject(id);
       kickWorker(55_000);
     } else await cancelFactoryProject(id);

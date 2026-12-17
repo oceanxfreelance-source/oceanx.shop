@@ -34,7 +34,7 @@ export default async function AiHq() {
   return (
     <div className="space-y-6">
       <PageHeader title="AI Headquarters" actions={<Link href="/admin/meetings" className="btn btn-sm">Call a meeting</Link>} subtitle={`Your AI leadership team. Work is real: every task, tool call and cost is recorded. AI spend ${month.label.toLowerCase()}: US$${costs.costUsd.toFixed(2)}.`} />
-      {!integrationStatus().anthropic && <Notice tone="warn">The team is offline until ANTHROPIC_API_KEY is configured. Nothing here is simulated — without the key, no AI work happens.</Notice>}
+      {!integrationStatus().anthropic && <Notice tone="warn">The team is offline until an AI key is configured (a free GEMINI_API_KEY works). Nothing here is simulated — without the key, no AI work happens.</Notice>}
       {standup && <Notice tone="info">Today&apos;s stand-up {standup.status === "concluded" ? "is done" : standup.status === "failed" ? "stopped with an error" : "is under way"}. <Link href={`/admin/meetings/${standup.id}`} className="font-semibold underline">Open it</Link></Notice>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -1,4 +1,5 @@
 import "server-only";
+import { aiProvider } from "./client";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -67,6 +68,7 @@ export async function supportReply(ticketId: string) {
   const supabase = createServiceClient();
   const automation = await getSetting("automation.permissions");
   if (!automation.support_auto_reply) return { skipped: "auto-reply disabled" };
+  if (aiProvider() === "gemini") return { skipped: "customer messages are not sent to the free Gemini tier (Google may use free-tier content)" };
 
   const { data: ticket } = await supabase.from("support_tickets").select("*").eq("id", ticketId).single();
   if (!ticket || ["escalated", "resolved", "closed"].includes(ticket.status)) return { skipped: ticket?.status };
@@ -139,6 +141,7 @@ export async function analyzeReceipt(receiptId: string) {
   const supabase = createServiceClient();
   const automation = await getSetting("automation.permissions");
   if (!automation.receipt_ai_check) return { skipped: "disabled" };
+  if (aiProvider() === "gemini") return { skipped: "customer receipts are not sent to the free Gemini tier (Google may use free-tier content)" };
   const { data: receipt } = await supabase.from("payment_receipts").select("*, orders(order_number, currency, total, created_at)").eq("id", receiptId).single();
   if (!receipt) throw new Error("Receipt not found");
   const order = receipt.orders as { order_number: string; currency: string; total: number; created_at: string } | null;

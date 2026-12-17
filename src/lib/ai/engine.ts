@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { errorMessage } from "@/lib/utils";
-import { apiModel, fallbackParams, getAnthropic, normalizeModel } from "./client";
+import { createMessage, effectiveModel, normalizeModel } from "./client";
 import { recordUsage, estimateCostUsd } from "./usage";
 import { assertAiAvailable, AiRefusalError } from "./structured";
 import { buildSystemPrompt, getEmployeeById, type AiEmployee } from "./employees";
@@ -43,7 +43,6 @@ export async function runAgent(opts: {
   purpose: string;
 }): Promise<AgentResult> {
   const settings = await assertAiAvailable();
-  const client = await getAnthropic();
   const { employee } = opts;
   const tools = toolDefinitions(employee);
   const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [{ type: "text", text: buildSystemPrompt(employee), cache_control: { type: "ephemeral" } }];
@@ -61,19 +60,17 @@ export async function runAgent(opts: {
     const started = Date.now();
     let message: Anthropic.Beta.Messages.BetaMessage;
     try {
-      const stream = client.beta.messages.stream({
-        model: apiModel(employee.model),
+      message = await createMessage({
+        model: employee.model,
         max_tokens: employee.max_tokens,
         system,
         thinking: { type: "adaptive" },
         output_config: { effort: employee.effort as "low" | "medium" | "high" | "xhigh" | "max" },
         tools: tools as Anthropic.Beta.Messages.BetaToolUnion[],
         messages,
-        ...fallbackParams(employee.model),
-      } as unknown as Anthropic.Beta.Messages.MessageCreateParamsStreaming);
-      message = await stream.finalMessage();
+      });
     } catch (err) {
-      await recordUsage({ model: employee.model, employeeId: employee.id, taskId: opts.ctx.taskId, conversationId: opts.ctx.conversationId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });
+      await recordUsage({ model: effectiveModel(employee.model), employeeId: employee.id, taskId: opts.ctx.taskId, conversationId: opts.ctx.conversationId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });
       throw err;
     }
     const served = normalizeModel(message.model ?? employee.model);

@@ -36,7 +36,7 @@ export default async function Factory() {
         </div>
         <aside className="space-y-4">
           <Section title="Build a new product">
-            {!ai && <div className="mb-3"><Notice tone="warn">Needs ANTHROPIC_API_KEY.</Notice></div>}
+            {!ai && <div className="mb-3"><Notice tone="warn">Needs an AI key (a free GEMINI_API_KEY works).</Notice></div>}
             <ActionForm action={startFactoryAction}>
               <textarea name="idea" required minLength={10} maxLength={4000} rows={5} className="input" placeholder="e.g. A fishing trip expense & catch log for Maldivian fishing boats: XLSX with trip ledger, fuel and crew costs, monthly profit dashboard + a PDF guide." aria-label="Product idea" />
               <SubmitButton className="btn-accent btn-sm" disabled={!ai} pendingText="Starting…">Start building</SubmitButton>

@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type Anthropic from "@anthropic-ai/sdk";
-import { apiModel, fallbackParams, getAnthropic, normalizeModel } from "./client";
+import { createMessage, effectiveModel, normalizeModel } from "./client";
 import { assertWithinBudget, recordUsage } from "./usage";
 import { getSetting } from "@/lib/settings";
 import { errorMessage } from "@/lib/utils";
@@ -49,7 +49,6 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   extraSystem?: string;
 }): Promise<{ data: z.infer<S>; costUsd: number; model: string }> {
   await assertAiAvailable();
-  const client = await getAnthropic();
   const model = opts.employee.model;
   const started = Date.now();
   const memory = await memoryPrompt(opts.employee);
@@ -58,18 +57,16 @@ export async function structuredCall<S extends z.ZodType>(opts: {
 
   let message: Anthropic.Beta.Messages.BetaMessage;
   try {
-    const stream = client.beta.messages.stream({
-      model: apiModel(model),
+    message = await createMessage({
+      model,
       max_tokens: opts.maxTokens ?? Math.max(opts.employee.max_tokens, 16000),
       system,
       thinking: { type: "adaptive" },
       output_config: { effort: opts.employee.effort as "low" | "medium" | "high" | "xhigh" | "max", format: betaZodOutputFormat(opts.schema) },
       messages: [{ role: "user", content }],
-      ...fallbackParams(model),
-    } as unknown as Anthropic.Beta.Messages.MessageCreateParamsStreaming);
-    message = await stream.finalMessage();
+    });
   } catch (err) {
-    await recordUsage({ model, employeeId: opts.employee.id, taskId: opts.taskId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });
+    await recordUsage({ model: effectiveModel(model), employeeId: opts.employee.id, taskId: opts.taskId, purpose: opts.purpose, latencyMs: Date.now() - started, success: false, error: errorMessage(err) });
     throw err;
   }
 

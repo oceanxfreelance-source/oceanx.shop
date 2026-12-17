@@ -10,7 +10,7 @@ import { audit } from "@/lib/server-utils";
 import type { ActionState } from "@/components/ui/form-message";
 
 const requireAi = () => {
-  if (!integrationStatus().anthropic) throw new Error("AI is not configured yet (ANTHROPIC_API_KEY). The Product Factory needs it to build products.");
+  if (!integrationStatus().anthropic) throw new Error("AI is not configured yet (GEMINI_API_KEY). The Product Factory needs it to build products.");
 };
 
 export async function decideIdeaAction(_: ActionState, formData: FormData): Promise<ActionState> {

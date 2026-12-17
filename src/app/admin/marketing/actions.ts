@@ -67,7 +67,7 @@ export async function submitCampaignAction(_: ActionState, formData: FormData): 
 export async function briefLeoAction(_: ActionState, formData: FormData): Promise<ActionState> {
   return adminAction(async (admin) => {
     const brief = z.string().trim().min(10, "Tell Leo what you need.").max(4000).parse(formData.get("brief"));
-    if (!integrationStatus().anthropic) return { error: "AI is not configured (ANTHROPIC_API_KEY)." };
+    if (!integrationStatus().anthropic) return { error: "AI is not configured (GEMINI_API_KEY)." };
     const leo = await getEmployeeBySlug("leo");
     if (!leo || leo.status !== "active") return { error: "Leo is paused." };
     const t = await createTask({ employeeId: leo.id, title: `Marketing: ${brief.slice(0, 120)}`, description: `${brief}\n\nCreate the drafts with create_marketing_draft and submit each for CEO approval with submit_campaign_for_approval. Never claim anything was posted.`, taskType: "marketing", createdByUser: admin.user.id });

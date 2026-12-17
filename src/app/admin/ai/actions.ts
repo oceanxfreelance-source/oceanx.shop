@@ -36,7 +36,7 @@ export async function updateEmployeeAction(_: ActionState, formData: FormData): 
 export async function sendChatAction(_: ActionState, formData: FormData): Promise<ActionState> {
   return adminAction(async (admin) => {
     const d = z.object({ employeeId: z.string().uuid(), conversationId: z.string().uuid().optional().or(z.literal("")), text: z.string().trim().min(1).max(8000) }).parse(Object.fromEntries(formData));
-    if (!integrationStatus().anthropic) return { error: "AI is not configured yet (ANTHROPIC_API_KEY). Nothing was sent." };
+    if (!integrationStatus().anthropic) return { error: "AI is not configured yet (GEMINI_API_KEY). Nothing was sent." };
     await assertAiAvailable();
     const supabase = createServiceClient();
     const { data: emp } = await supabase.from("ai_employees").select("status, name").eq("id", d.employeeId).single();
@@ -70,7 +70,7 @@ export async function taskControlAction(_: ActionState, formData: FormData): Pro
       await supabase.from("ai_tasks").update({ status: "cancelled", completed_at: new Date().toISOString(), result_summary: "Cancelled by the CEO." }).eq("id", id);
     } else {
       if (t.status !== "failed") return { error: "Only failed tasks can be retried." };
-      if (!integrationStatus().anthropic) return { error: "AI is not configured (ANTHROPIC_API_KEY)." };
+      if (!integrationStatus().anthropic) return { error: "AI is not configured (GEMINI_API_KEY)." };
       await supabase.from("ai_tasks").update({ status: "pending", error: null, attempts: 0 }).eq("id", id);
       await enqueueJob("ai.task.run", { taskId: id }, { dedupeKey: `task:${id}` });
       kickWorker(55_000);

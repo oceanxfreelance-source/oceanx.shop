@@ -31,7 +31,7 @@ export default async function AdminDashboard() {
     supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "published"),
   ]);
   const working = (tasks.data ?? []).some((t) => ["pending", "assigned", "in_progress"].includes(t.status));
-  const missing = [!integrations.anthropic && "AI (ANTHROPIC_API_KEY)", !integrations.resend && "Email (RESEND_API_KEY / EMAIL_FROM)", !integrations.cron && "Background jobs (CRON_SECRET)"].filter(Boolean);
+  const missing = [!integrations.anthropic && "AI (GEMINI_API_KEY)", !integrations.resend && "Email (RESEND_API_KEY / EMAIL_FROM)", !integrations.cron && "Background jobs (CRON_SECRET)"].filter(Boolean);
 
   return (
     <div className="space-y-6">

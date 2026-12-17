@@ -48,7 +48,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader title="Meetings" subtitle="Call a meeting with your AI employees. They discuss the topic in turns, respond to each other and to you, and the chair writes the minutes with action items you can turn into tasks." />
-      {!ai && <div className="mb-4"><Notice tone="warn">AI is not configured (ANTHROPIC_API_KEY), so meetings can&apos;t start yet. Add the key in Vercel → Settings → Environment Variables and redeploy.</Notice></div>}
+      {!ai && <div className="mb-4"><Notice tone="warn">AI is not configured (GEMINI_API_KEY), so meetings can&apos;t start yet. Add the key in Vercel → Settings → Environment Variables and redeploy.</Notice></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Section title="All meetings">
           {meetings?.length ? (
