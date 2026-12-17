@@ -51,7 +51,7 @@ export async function ticketStatusAction(_: ActionState, formData: FormData): Pr
 export async function askEmmaAction(_: ActionState, formData: FormData): Promise<ActionState> {
   return adminAction(async () => {
     const ticketId = id.parse(formData.get("ticketId"));
-    if (!integrationStatus().anthropic) return { error: "AI is not configured (ANTHROPIC_API_KEY)." };
+    if (!integrationStatus().anthropic) return { error: "AI is not configured (GEMINI_API_KEY)." };
     const supabase = createServiceClient();
     const { data: last } = await supabase.from("support_messages").select("sender_type").eq("ticket_id", ticketId).eq("is_internal", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (last?.sender_type !== "customer") return { error: "Emma only answers when the customer wrote last." };

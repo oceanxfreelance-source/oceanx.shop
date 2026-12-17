@@ -20,7 +20,10 @@ export interface UsageLike {
 }
 
 export function estimateCostUsd(model: string, usage: UsageLike) {
-  const p = PRICES[normalizeModel(model)] ?? PRICES["claude-opus-5-5"];
+  const id = normalizeModel(model);
+  // Gemini runs on Google's free tier here: no charge.
+  if (id.startsWith("gemini-")) return 0;
+  const p = PRICES[id] ?? PRICES["claude-opus-5-5"];
   const input = usage.input_tokens ?? 0;
   const output = usage.output_tokens ?? 0;
   const cacheRead = usage.cache_read_input_tokens ?? 0;

@@ -16,7 +16,7 @@ import { controlMeeting, type ActionItem } from "@/lib/ai/meetings";
 import { audit } from "@/lib/server-utils";
 import type { ActionState } from "@/components/ui/form-message";
 
-const notConfigured = { error: "AI is not configured yet (ANTHROPIC_API_KEY). Add it in Vercel → Settings → Environment Variables, then redeploy." };
+const notConfigured = { error: "AI is not configured yet (GEMINI_API_KEY). Add it in Vercel → Settings → Environment Variables, then redeploy." };
 
 export async function createMeetingAction(_: ActionState, formData: FormData): Promise<ActionState> {
   let meetingId: string | null = null;

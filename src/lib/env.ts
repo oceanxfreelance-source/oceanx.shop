@@ -38,9 +38,12 @@ export const env = {
   get aiGatewayApiKey() {
     return optional("AI_GATEWAY_API_KEY");
   },
-  /** True on a Vercel deployment, where AI Gateway accepts the project's OIDC token. */
-  get onVercel() {
-    return Boolean(optional("VERCEL"));
+  get geminiApiKey() {
+    return optional("GEMINI_API_KEY");
+  },
+  /** Optional override of the Gemini model (default in src/lib/ai/gemini.ts). */
+  get geminiModel() {
+    return optional("GEMINI_MODEL");
   },
   get resendApiKey() {
     return optional("RESEND_API_KEY");
@@ -73,8 +76,8 @@ export const env = {
 /** Status of optional integrations, shown in Settings and to Atlas. */
 export function integrationStatus() {
   return {
-    anthropic: Boolean(env.anthropicApiKey || env.aiGatewayApiKey || env.onVercel),
-    aiProvider: env.anthropicApiKey ? "anthropic" : env.aiGatewayApiKey || env.onVercel ? "gateway" : null,
+    anthropic: Boolean(env.anthropicApiKey || env.geminiApiKey || env.aiGatewayApiKey),
+    aiProvider: env.anthropicApiKey ? "anthropic" : env.geminiApiKey ? "gemini" : env.aiGatewayApiKey ? "gateway" : null,
     resend: Boolean(env.resendApiKey && env.emailFrom),
     resendWebhook: Boolean(env.resendWebhookSecret),
     cron: Boolean(env.cronSecret),

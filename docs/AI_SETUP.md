@@ -2,14 +2,17 @@
 
 ## Turning it on
 
-AI requests take one of two routes (`src/lib/ai/client.ts`):
+AI requests go to the first configured provider (`src/lib/ai/client.ts`):
 
-- **Vercel AI Gateway (free to start, no key).** On a Vercel deployment the app authenticates to AI Gateway with the project's OIDC token, so nothing needs to be configured. Usage comes out of the Vercel team's monthly free AI Gateway credit. When it is used up, requests return 402: the job fails with a clear message and AI resumes when the credit renews, or once credit is bought in Vercel (buying credit moves the team to the paid tier for good). Free-tier requests are rate limited and limited to a subset of models. Outside Vercel, set `AI_GATEWAY_API_KEY` to use the gateway.
-- **Anthropic directly.** If `ANTHROPIC_API_KEY` is set, it takes priority and requests go straight to Anthropic, billed to that key.
+1. **Anthropic** — `ANTHROPIC_API_KEY`. Claude, billed by Anthropic.
+2. **Google Gemini, free tier** — `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com) (no card). Uses `gemini-3.8-flash` unless `GEMINI_MODEL` is set. Requests are translated to Gemini's OpenAI-compatible API (`src/lib/ai/gemini.ts`); tools, structured output and meetings work the same. Cost is recorded as $0. Free-tier content may be used by Google to improve its products, so on this route **customer receipts and support messages are never sent to the AI** (receipt pre-checks and support auto-replies are skipped; you handle those manually). Free-tier rate limits apply: a 429 makes the job retry later.
+3. **Vercel AI Gateway** — `AI_GATEWAY_API_KEY`. Claude through Vercel (Vercel requires a card on file even for its free credit).
 
-1. Deploy on Vercel (or set one of the keys above).
+Per-employee model choices apply to the Claude routes; on Gemini every employee uses the Gemini model.
+
+1. Add one of the keys above to the Vercel project (Settings → Environment Variables, Production) and redeploy.
 2. In **Admin → Settings → AI workforce**: keep the master switch on, set a monthly budget (USD) and the max tool steps per task. The page shows which route is active.
-3. In **Admin → AI Headquarters**, each employee's model, instructions and on/off switch can be changed by the owner. The default model is Claude Haiku 5.5, the lowest-cost one, so free credit lasts longest. Larger models give better products but use credit much faster.
+3. In **Admin → AI Headquarters**, each employee's model, instructions and on/off switch can be changed by the owner. On Claude the default model is Claude Haiku 5.5, the lowest-cost one.
 
 Without a provider, every AI action in the admin says "configuration pending" and nothing is queued. AI never pretends to have done work.
 

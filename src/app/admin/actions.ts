@@ -10,7 +10,7 @@ import type { ActionState } from "@/components/ui/form-message";
 export async function commandAction(_: ActionState, formData: FormData): Promise<ActionState> {
   return adminAction(async (admin) => {
     const text = String(formData.get("command") ?? "").slice(0, 4000);
-    if (!integrationStatus().anthropic) throw new Error("AI is not configured yet: add ANTHROPIC_API_KEY (see docs/AI_SETUP.md). No task was created.");
+    if (!integrationStatus().anthropic) throw new Error("AI is not configured yet: add a free GEMINI_API_KEY (see docs/AI_SETUP.md). No task was created.");
     await assertAiAvailable();
     const r = await routeCommand(text, admin.user.id);
     kickWorker(55_000);

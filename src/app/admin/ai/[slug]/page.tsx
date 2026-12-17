@@ -59,7 +59,7 @@ export default async function Employee({ params, searchParams }: { params: Promi
               {waiting && <p className="text-center text-[13px] text-stone-500">{e.name} is working on a reply…</p>}
             </div>
             <ChatInput employeeId={e.id} conversationId={conv ? conv.id : undefined} name={e.name} disabled={!aiReady || e.status !== "active"} />
-            {!aiReady && <p className="mt-2 text-[12.5px] text-amber-700">AI is not configured (ANTHROPIC_API_KEY), so chat is disabled.</p>}
+            {!aiReady && <p className="mt-2 text-[12.5px] text-amber-700">AI is not configured (add a free GEMINI_API_KEY in Vercel), so chat is disabled.</p>}
           </Section>
           {waiting && <AutoRefresh seconds={4} />}
           <Section title="Recent tasks">
