@@ -37,7 +37,7 @@ Email logs show "accepted" when Resend takes a message and "delivered" only afte
 - [ ] Privacy, terms and refund pages reviewed against your actual business details
 - [ ] At least one product approved and published; a test purchase completed end to end (place order → receipt → verify → download), then refunded
 - [ ] Resend domain verified and webhook connected
-- [ ] AI monthly budget set before adding `ANTHROPIC_API_KEY`
+- [ ] AI monthly budget set (AI runs on Vercel AI Gateway free credit by default; `ANTHROPIC_API_KEY` switches to direct billing)
 - [ ] Backups confirmed (see [BACKUP.md](BACKUP.md))
 
 ## First owner account without SQL (optional)

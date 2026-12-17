@@ -33,7 +33,7 @@ Then:
 2. `npm run make-owner -- you@example.com`, sign out and back in, open `/admin`.
 3. `npm run seed:starter` builds three original starter products and puts them in the Approval Centre.
 4. In **Settings**, enter your real bank details for MVR (and USD if you accept it) and switch them on.
-5. Optional: add `ANTHROPIC_API_KEY` and `RESEND_API_KEY` to bring the AI team and email online. Run `npm run worker` locally to process background jobs (Vercel Cron does this in production).
+5. Optional: add `AI_GATEWAY_API_KEY` (or `ANTHROPIC_API_KEY`) and `RESEND_API_KEY` to bring the AI team and email online locally. On Vercel the AI team runs through Vercel AI Gateway with no key (see docs/AI_SETUP.md). Run `npm run worker` locally to process background jobs (Vercel Cron does this in production).
 
 ## Scripts
 
