@@ -54,7 +54,7 @@ export async function createMessage(params: CreateParams): Promise<Anthropic.Bet
   const provider = aiProvider();
   if (!provider) throw new AiNotConfiguredError();
   if (provider === "gemini") {
-    return geminiCreateMessage(params as Parameters<typeof geminiCreateMessage>[0], env.geminiApiKey!, effectiveModel(params.model));
+    return geminiCreateMessage(params as Parameters<typeof geminiCreateMessage>[0], env.geminiApiKey!, env.geminiModel ?? null);
   }
   const model = provider === "gateway" ? `anthropic/${params.model.replace(/-(\d+)-(\d+)$/, "-$1.$2")}` : params.model;
   const stream = claudeClient(provider).beta.messages.stream({

@@ -13,14 +13,39 @@ import type Anthropic from "@anthropic-ai/sdk";
  */
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
-/** Other free models tried in order when one is overloaded (503), rate limited (429) or slow. */
-export const GEMINI_BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"];
+/**
+ * Free models, in the order tried. Chat, meetings and short structured answers
+ * use the fast "lite" models first (a few seconds each); long outputs such as
+ * Product Factory specs try the stronger Flash models first. GEMINI_MODEL, if
+ * set, is always tried first.
+ */
+export const FAST_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.6-flash"];
+export const QUALITY_GEMINI_MODELS = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+export const DEFAULT_GEMINI_MODEL = FAST_GEMINI_MODELS[0];
+/** Outputs above this many tokens count as long work (quality models, longer waits). */
+const LONG_OUTPUT_TOKENS = 16000;
 /** Per model, and in total: a request must finish well inside Vercel's 300 s function limit. */
-const ATTEMPT_TIMEOUT_MS = 45_000;
+const ATTEMPT_TIMEOUT_MS = { fast: 20_000, quality: 90_000 };
 const TOTAL_BUDGET_MS = 150_000;
+/** After a model says it is busy or times out, skip it for this long (per server instance). */
+const COOLDOWN_MS = 2 * 60_000;
+const busyUntil = new Map<string, number>();
 /** Statuses where another model may succeed: busy, rate limited, server error, or this model retired/unavailable. */
 const TRY_NEXT = [404, 429, 500, 502, 503, 504];
+
+/** Order to try models in: preferred first, models resting after a busy answer last. */
+export function modelOrder(preferred: string | null, long: boolean, now = Date.now()) {
+  const list = [...new Set([...(preferred ? [preferred] : []), ...(long ? QUALITY_GEMINI_MODELS : FAST_GEMINI_MODELS)])];
+  const ready = list.filter((m) => (busyUntil.get(m) ?? 0) <= now);
+  const resting = list.filter((m) => (busyUntil.get(m) ?? 0) > now);
+  return [...ready, ...resting];
+}
+
+/** Test helper: forget which models were busy. */
+export function resetGeminiCooldowns() {
+  busyUntil.clear();
+}
+
 /** Gemini Flash models cap a single answer at 65,536 tokens. */
 const MAX_OUTPUT_TOKENS = 65536;
 
@@ -100,9 +125,11 @@ export function toOpenAiMessages(system: Params["system"], messages: Params["mes
 const EFFORT: Record<string, "low" | "medium" | "high"> = { low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
 const STOP: Record<string, BetaMessage["stop_reason"]> = { stop: "end_turn", tool_calls: "tool_use", length: "max_tokens", content_filter: "refusal" };
 
-export async function geminiCreateMessage(params: Params, apiKey: string, model: string): Promise<BetaMessage> {
+export async function geminiCreateMessage(params: Params, apiKey: string, preferredModel: string | null): Promise<BetaMessage> {
+  const long = params.max_tokens > LONG_OUTPUT_TOKENS;
+  const models = modelOrder(preferredModel, long);
   const body: Record<string, unknown> = {
-    model,
+    model: models[0],
     messages: toOpenAiMessages(params.system, params.messages),
     max_tokens: Math.min(params.max_tokens, MAX_OUTPUT_TOKENS),
   };
@@ -118,7 +145,6 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
     body.response_format = { type: "json_schema", json_schema: { name: "output", schema: format.schema, strict: true } };
   }
 
-  const models = [model, ...GEMINI_BACKUP_MODELS.filter((m) => m !== model)];
   let raw = "";
   let lastError: GeminiError | null = null;
   const deadline = Date.now() + TOTAL_BUDGET_MS;
@@ -131,7 +157,7 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, left)),
+        signal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS[long ? "quality" : "fast"], left)),
       });
       raw = await res.text();
       if (res.ok) {
@@ -144,11 +170,15 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
         detail = (Array.isArray(j) ? j[0] : j)?.error?.message ?? detail;
       } catch {}
       lastError = new GeminiError(res.status, `Gemini request failed (${res.status}): ${detail}`);
+      if (TRY_NEXT.includes(res.status)) busyUntil.set(m, Date.now() + (res.status === 404 ? 24 * 60 * 60_000 : COOLDOWN_MS));
       // Busy or rate limited: try the next free model. Anything else (bad key, bad request) won't improve.
       if (!TRY_NEXT.includes(res.status)) throw lastError;
     } catch (err) {
       if (err instanceof GeminiError && !TRY_NEXT.includes(err.status)) throw err;
-      if (!(err instanceof GeminiError)) lastError = new GeminiError(504, `Gemini did not answer in time (${m}).`);
+      if (!(err instanceof GeminiError)) {
+        busyUntil.set(m, Date.now() + COOLDOWN_MS);
+        lastError = new GeminiError(504, `Gemini did not answer in time (${m}).`);
+      }
     }
   }
   if (lastError) throw lastError.status === 404 ? new GeminiError(503, `All free Gemini models are unavailable right now. Last error: ${lastError.message}`) : lastError;
@@ -176,7 +206,7 @@ export async function geminiCreateMessage(params: Params, apiKey: string, model:
     id: `gemini_${Date.now()}`,
     type: "message",
     role: "assistant",
-    model: data.model ?? model,
+    model: data.model ?? String(body.model),
     content: content as unknown as BetaMessage["content"],
     stop_reason: hasTools ? "tool_use" : (STOP[choice.finish_reason ?? "stop"] ?? "end_turn"),
     stop_sequence: null,
