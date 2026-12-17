@@ -7,13 +7,18 @@ import { mergeGuestCart } from "@/lib/store/cart";
 import { clientIpHash, rateLimit } from "@/lib/server-utils";
 import { env } from "@/lib/env";
 import { safeNextPath } from "@/lib/utils";
+import { isUsernameEmail, loginIdToEmail } from "@/lib/usernames";
 import type { ActionState } from "@/components/ui/form-message";
 
 const email = z.string().trim().toLowerCase().email("Please enter a valid email address.").max(254);
 const password = z.string().min(8, "Password must be at least 8 characters.").max(128);
 
 export async function signInAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = z.object({ email, password: z.string().min(1, "Enter your password.").max(128) }).safeParse(Object.fromEntries(formData));
+  // Staff may type a username ("admin") instead of an email address.
+  const loginId = String(formData.get("email") ?? "").trim();
+  const parsed = z
+    .object({ email: z.string().email("Enter your email address or username.").max(254), password: z.string().min(1, "Enter your password.").max(128) })
+    .safeParse({ email: loginId ? loginIdToEmail(loginId) : "", password: formData.get("password") ?? "" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const ip = await clientIpHash();
   if (!(await rateLimit("signin", 10, 900, `${ip}:${parsed.data.email}`))) return { error: "Too many sign-in attempts. Please wait 15 minutes." };
@@ -38,6 +43,7 @@ export async function signUpAction(_: ActionState, formData: FormData): Promise<
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (isUsernameEmail(parsed.data.email)) return { error: "Please use your own email address." };
   if (!(await rateLimit("signup", 5, 3600, await clientIpHash()))) return { error: "Too many sign-ups from this network. Please try again later." };
   const next = safeNextPath(String(formData.get("next") ?? ""), "/account");
   const supabase = await createClient();

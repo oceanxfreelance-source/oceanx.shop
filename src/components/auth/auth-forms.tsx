@@ -10,7 +10,7 @@ export function SignInForm({ next }: { next: string }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      <div><label className="label" htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="email" className="input" /></div>
+      <div><label className="label" htmlFor="email">Email or username</label><input id="email" name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} className="input" /></div>
       <div>
         <div className="flex justify-between"><label className="label" htmlFor="password">Password</label><Link href="/forgot-password" className="text-[12.5px] text-stone-500 hover:text-ink">Forgot password?</Link></div>
         <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
