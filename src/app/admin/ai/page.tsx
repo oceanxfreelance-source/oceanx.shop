@@ -19,7 +19,7 @@ export default async function AiHq() {
   ]);
   return (
     <div>
-      <PageHeader title="AI Headquarters" subtitle={`Your AI leadership team. Work is real: every task, tool call and cost is recorded. AI spend ${month.label.toLowerCase()}: US$${costs.costUsd.toFixed(2)}.`} />
+      <PageHeader title="AI Headquarters" actions={<Link href="/admin/meetings" className="btn btn-sm">Call a meeting</Link>} subtitle={`Your AI leadership team. Work is real: every task, tool call and cost is recorded. AI spend ${month.label.toLowerCase()}: US$${costs.costUsd.toFixed(2)}.`} />
       {!integrationStatus().anthropic && <div className="mb-5"><Notice tone="warn">The team is offline until ANTHROPIC_API_KEY is configured. Nothing here is simulated — without the key, no AI work happens.</Notice></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {emps?.map((e) => {

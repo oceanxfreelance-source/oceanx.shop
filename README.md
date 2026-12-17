@@ -14,7 +14,7 @@ Stack: Next.js 16 (App Router, TypeScript, Tailwind 4) · Supabase (Postgres, Au
 | Customer account | Purchases & downloads, orders, support tickets with Emma, settings |
 | AI company | Alex (COO), Nova (CPO), Atlas (CTO, read-only), Emma (support, EN/DV), Leo (CMO), Oliver (CFO), Mia (Sales), Aria (localisation), Ethan (QA). Real tool-using agents with per-role permissions, task log, chat, cost tracking and budget cap |
 | Ideas → Factory | Leo, Nova and Mia send product ideas to the CEO's Ideas inbox. Approving one starts the Product Factory: spec → real XLSX (live formulas, verified by a formula engine), PDF, DOCX, ZIP with README + LICENSE, cover and previews → Ethan's QA → Aria's Dhivehi copy → Approval Centre. The CEO can also upload products manually |
-| Admin | Dashboard, Command Centre, Approval Centre, Ideas, AI HQ, Tasks, Factory, Products, Categories, Homepage, Orders, Payments, Customers, Discounts, Support, Marketing, Email logs, Finance, System health, Audit log, Settings |
+| Admin | Dashboard, Command Centre, Approval Centre, Ideas, AI HQ, Meetings, Tasks, Factory, Products, Categories, Homepage, Orders, Payments, Customers, Discounts, Support, Marketing, Email logs, Finance, System health, Audit log, Settings |
 | Operations | Postgres job queue with retries and dead-lettering, Vercel Cron, Resend webhooks, append-only audit log, system health page |
 
 ## Quick start (local)

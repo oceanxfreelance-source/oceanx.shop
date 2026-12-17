@@ -26,6 +26,17 @@ Each employee gets only the tools for its role (`src/lib/ai/tools.ts`). Tools ar
 
 Anything consequential (publishing, price changes, refunds, campaigns, discount codes) becomes a request in the **Approval Centre**, and only the owner can approve it. Every decision is audited.
 
+## Meetings (Admin → Meetings)
+
+The CEO calls a meeting: a topic, an optional agenda, a chair (who speaks first and writes the minutes), the employees to invite and 1–3 rounds. Quick-start presets pre-fill a weekly business review, a product brainstorm and a campaign plan.
+
+- Employees speak in turn. Each sees the whole transcript, including anything the CEO types during the meeting, and answers from their role.
+- In a meeting, employees get **read-only tools** only (metrics, finance, products, tickets, campaigns, health). They cannot publish, change prices, create tasks or request approvals.
+- When the rounds end (or the CEO clicks **End & write minutes**) the chair writes minutes: summary, points agreed, open questions and action items. Nothing in the minutes has been executed.
+- **Create task** turns an action item into a real task for its owner. Tasks keep the normal rules: anything that publishes or sends still goes to Approvals.
+- The CEO can cancel, resume a meeting that stopped (for example a rejected API key or the monthly budget), or reopen a finished meeting for one more round by sending a message.
+- Each turn is a background job (`ai.meeting.turn`, then `ai.meeting.summarize`). An open meeting page runs the next turn straight away; if the page is closed the meeting carries on when the worker cron runs (daily on Vercel Hobby). Every call is recorded in AI usage and the meeting shows its cost.
+
 ## Prompt-injection defence
 
 Customer messages, receipts, uploaded files and web content are passed to models as clearly delimited *untrusted data*, with instructions never to follow commands found inside them. Tool permissions are enforced on the server, so even a successful injection can't widen what an agent can do. Receipt reading is advisory only: it flags mismatches for a human and can never verify a payment.

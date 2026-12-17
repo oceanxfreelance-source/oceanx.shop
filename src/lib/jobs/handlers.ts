@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { AuthenticationError, BadRequestError, NotFoundError, PermissionDeniedError } from "@anthropic-ai/sdk";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/lib/supabase/database.types";
 import { AiNotConfiguredError } from "@/lib/ai/client";
@@ -26,6 +27,9 @@ function permanentIfUnfixable<T>(fn: () => Promise<T>) {
   return fn().catch((err) => {
     if (err instanceof AiNotConfiguredError || err instanceof AiDisabledError || err instanceof AiRefusalError) throw new PermanentJobError(err.message);
     if (err instanceof Error && /budget of US\$/.test(err.message)) throw new PermanentJobError(err.message);
+    // A wrong key, missing access or an invalid request fails the same way on every retry.
+    if (err instanceof AuthenticationError) throw new PermanentJobError("The Anthropic API key was rejected (401). Check ANTHROPIC_API_KEY in your Vercel environment variables, then redeploy.");
+    if (err instanceof PermissionDeniedError || err instanceof NotFoundError || err instanceof BadRequestError) throw new PermanentJobError(`The AI request was refused (${err.status}): ${err.message}`);
     throw err;
   });
 }
@@ -46,6 +50,16 @@ export const jobHandlers: Record<JobType, Handler> = {
   "ai.chat.reply": async (p) => {
     const { chatReply } = await import("@/lib/ai/engine");
     return permanentIfUnfixable(() => chatReply(id(p, "conversationId")));
+  },
+  "ai.meeting.turn": async (p) => {
+    const { meetingTurn } = await import("@/lib/ai/meetings");
+    const seq = z.number().int().min(0).safeParse(p.seq);
+    if (!seq.success) throw new PermanentJobError("Invalid payload: seq");
+    return permanentIfUnfixable(() => meetingTurn(id(p, "meetingId"), seq.data));
+  },
+  "ai.meeting.summarize": async (p) => {
+    const { meetingSummarize } = await import("@/lib/ai/meetings");
+    return permanentIfUnfixable(() => meetingSummarize(id(p, "meetingId")));
   },
   "factory.plan": async (p) => {
     const { factoryPlan } = await import("@/lib/factory/pipeline");
@@ -110,6 +124,12 @@ export async function onJobFailed(job: Tables<"jobs">, message: string) {
     case "ai.chat.reply": {
       const { chatReplyFailed } = await import("@/lib/ai/engine");
       await chatReplyFailed(String(p.conversationId), message);
+      break;
+    }
+    case "ai.meeting.turn":
+    case "ai.meeting.summarize": {
+      const { meetingFailed } = await import("@/lib/ai/meetings");
+      await meetingFailed(String(p.meetingId), message);
       break;
     }
     case "factory.plan":

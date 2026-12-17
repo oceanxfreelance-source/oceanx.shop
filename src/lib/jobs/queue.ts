@@ -10,6 +10,8 @@ export type JobType =
   | "ai.task.run"
   | "ai.task.synthesize"
   | "ai.chat.reply"
+  | "ai.meeting.turn"
+  | "ai.meeting.summarize"
   | "factory.plan"
   | "factory.generate"
   | "factory.qa"
