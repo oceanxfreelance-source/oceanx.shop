@@ -10,7 +10,10 @@ import { checkFiles, runQa } from "@/lib/factory/build";
 import { productSpecSchema } from "@/lib/factory/spec";
 import { loadStoredBuild, startFactoryProject } from "@/lib/factory/pipeline";
 import type { AiEmployee } from "./employees";
-import { createTask, requestApproval, saveTaskOutput } from "./tasks";
+import { createTask, logActivity, requestApproval, saveTaskOutput } from "./tasks";
+import { saveMemory } from "./memory";
+import { getSetting } from "@/lib/settings";
+import { notify } from "@/lib/server-utils";
 
 /**
  * Tools AI employees can call. Every tool runs server-side with explicit,
@@ -517,6 +520,68 @@ export const TOOLS = {
       const taskId = await ensureTask(ctx, `File: ${file_name}`);
       const id = await saveTaskOutput({ taskId, employeeId: ctx.employee.id, type: "file", title: title ?? file_name, file: { bytes: Buffer.from(content, "utf8"), name: file_name, mime: `${mime}; charset=utf-8` } });
       return { saved: true, output_id: id, file_name };
+    },
+  }),
+
+  // ---------------------------------------------------------------- working like a team
+  remember: tool({
+    description:
+      "Save a note to your long-term memory so you still know it in future chats, tasks and meetings: the CEO's preferences and decisions, facts about the business, lessons learned. Use scope \"company\" for something the whole team should know. Never save passwords, keys, bank details or customers' personal data.",
+    input: z.object({
+      note: z.string().min(5).max(600).describe("One self-contained fact, preference or decision, written so it makes sense months later."),
+      scope: z.enum(["personal", "company"]).default("personal"),
+    }),
+    run: async ({ note, scope }, ctx) => {
+      if (/\b(password|passcode|otp|api[ _-]?key|secret key|access token|iban|account (no|number))\b/i.test(note)) throw new ToolError("Notes must not contain credentials or bank details.");
+      const q = db().from("ai_memories").select("id", { count: "exact", head: true });
+      const { count } = scope === "company" ? await q.is("employee_id", null) : await q.eq("employee_id", ctx.employee.id);
+      if ((count ?? 0) >= 300) throw new ToolError("Memory is full (300 notes). Ask the CEO to clear old notes in AI Headquarters.");
+      const id = await saveMemory({ employeeId: scope === "company" ? null : ctx.employee.id, content: note, source: ctx.taskId ? "task" : ctx.conversationId ? "chat" : "meeting", byEmployeeId: ctx.employee.id });
+      return { saved: true, id, scope };
+    },
+  }),
+
+  message_ceo: tool({
+    description:
+      "Send the CEO a direct message, like messaging your manager: a question you need answered, a decision you need, a problem, or an important finding. The CEO sees it in AI Headquarters and can reply later. Use it sparingly (there is a daily limit) and never for routine progress updates.",
+    input: z.object({
+      message: z.string().min(10).max(3000).describe("Write it as a short, natural message to your manager, with the context they need to answer."),
+      urgent: z.boolean().default(false),
+    }),
+    run: async ({ message, urgent }, ctx) => {
+      if (ctx.conversationId && !ctx.taskId) throw new ToolError("You are already talking with the CEO in this conversation. Just say it in your reply.");
+      const team = await getSetting("team.settings");
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const { count } = await db().from("ai_activity_logs").select("id", { count: "exact", head: true }).eq("employee_id", ctx.employee.id).eq("action", "ceo.messaged").gte("created_at", since);
+      if ((count ?? 0) >= team.messages_to_ceo_per_day) throw new ToolError(`Daily limit reached (${team.messages_to_ceo_per_day} messages to the CEO per day). Put it in your report instead.`);
+
+      let userId = ctx.userId;
+      if (!userId) {
+        const { data } = await db().from("profiles").select("id").eq("role", "owner").order("created_at").limit(1).maybeSingle();
+        userId = data?.id ?? null;
+      }
+      if (!userId) throw new ToolError("There is no CEO account yet.");
+      const text = `${urgent ? "🔴 **Urgent** · " : ""}${message}`;
+
+      // Continue the employee's recent thread if the CEO answered last; otherwise start a new one.
+      const { data: recent } = await db().from("ai_conversations").select("id").eq("employee_id", ctx.employee.id).eq("user_id", userId).eq("started_by_employee", true).gte("updated_at", new Date(Date.now() - 3 * 86_400_000).toISOString()).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      let conversationId: string | null = null;
+      if (recent) {
+        const { data: last } = await db().from("ai_messages").select("role").eq("conversation_id", recent.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (last?.role === "user") conversationId = recent.id;
+      }
+      if (conversationId) {
+        await db().from("ai_conversations").update({ ceo_read_at: null, updated_at: new Date().toISOString() }).eq("id", conversationId);
+      } else {
+        const { data: conv, error } = await db().from("ai_conversations").insert({ employee_id: ctx.employee.id, user_id: userId, channel: "workspace", title: message.slice(0, 80), started_by_employee: true }).select("id").single();
+        if (error) throw new ToolError(error.message);
+        conversationId = conv.id;
+      }
+      const { error } = await db().from("ai_messages").insert({ conversation_id: conversationId, role: "assistant", content: text, task_id: ctx.taskId, api_content: [{ role: "assistant", content: [{ type: "text", text }] }] as unknown as Json });
+      if (error) throw new ToolError(error.message);
+      await logActivity({ employeeId: ctx.employee.id, taskId: ctx.taskId, action: "ceo.messaged", details: { conversation_id: conversationId, urgent } });
+      await notify({ userId, type: "ai_message", title: `${urgent ? "Urgent: " : ""}${ctx.employee.name} sent you a message`, body: message.slice(0, 160), link: `/admin/ai/${ctx.employee.slug}?c=${conversationId}` });
+      return { sent: true, note: "Delivered. The CEO may reply later; do not wait for the answer here." };
     },
   }),
 } satisfies Record<string, ToolDef<z.ZodType>>;

@@ -61,6 +61,12 @@ export const jobHandlers: Record<JobType, Handler> = {
     const { meetingSummarize } = await import("@/lib/ai/meetings");
     return permanentIfUnfixable(() => meetingSummarize(id(p, "meetingId")));
   },
+  "meeting.standup": async () => {
+    const { integrationStatus } = await import("@/lib/env");
+    if (!integrationStatus().anthropic) return { skipped: "AI not configured (ANTHROPIC_API_KEY)" };
+    const { startDailyStandup } = await import("@/lib/ai/meetings");
+    return startDailyStandup();
+  },
   "factory.plan": async (p) => {
     const { factoryPlan } = await import("@/lib/factory/pipeline");
     return permanentIfUnfixable(() => factoryPlan(id(p, "projectId")));

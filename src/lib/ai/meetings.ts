@@ -8,6 +8,8 @@ import { getEmployeeById, listEmployees, type AiEmployee } from "./employees";
 import { runAgent } from "./engine";
 import { structuredCall } from "./structured";
 import { logActivity } from "./tasks";
+import { saveMemory } from "./memory";
+import { getSetting } from "@/lib/settings";
 
 /**
  * AI meetings. Participants speak in turn (one background job per turn), each
@@ -21,7 +23,9 @@ import { logActivity } from "./tasks";
 
 export type Meeting = Tables<"ai_meetings">;
 
-export const MEETING_READ_ONLY_TOOLS = [
+/** Tools in a meeting: read-only data tools, plus keeping notes. */
+export const MEETING_TOOLS = [
+  "remember",
   "list_tasks", "get_task", "get_business_metrics", "get_financial_report", "get_sales_ranking", "get_abandoned_carts",
   "list_products", "get_product", "get_factory_project", "list_support_tickets", "get_support_ticket",
   "list_marketing_campaigns", "get_system_health", "get_recent_activity", "list_pending_approvals",
@@ -47,9 +51,9 @@ const minutesSchema = z.object({
 const now = () => new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
 const db = () => createServiceClient();
 
-/** The employee as they appear in a meeting: same role and model, read-only tools. */
+/** The employee as they appear in a meeting: same role and model, read-only tools (and notes). */
 function meetingSelf(employee: AiEmployee): AiEmployee {
-  return { ...employee, allowed_tools: employee.allowed_tools.filter((t) => (MEETING_READ_ONLY_TOOLS as readonly string[]).includes(t)) };
+  return { ...employee, allowed_tools: employee.allowed_tools.filter((t) => (MEETING_TOOLS as readonly string[]).includes(t)) };
 }
 
 async function loadMeeting(meetingId: string) {
@@ -136,7 +140,7 @@ It is your turn to speak, as ${employee.name} (${employee.designation}).
 - Speak from your role. Respond to what others said, above all to anything the CEO said or asked you. Agree, disagree or add facts.
 - Keep it short: about 180 words at most, conversational markdown, no headings.
 - You may use your read-only tools to check real data first. Never invent numbers or results; say when data is missing.
-- In a meeting you cannot change anything (no publishing, prices, campaigns, tasks or approvals). Propose actions instead; the chair will list action items for the CEO.
+- In a meeting you cannot change anything (no publishing, prices, campaigns, tasks or approvals). Propose actions instead; the chair will list action items for the CEO. You may save a note with remember if the CEO tells you something to keep in mind.
 - Do not repeat what was already said.${isChair && !spoken ? "\n- You are the chair and speak first: open the meeting, frame the agenda and say what you want from each attendee." : ""}${lastRound ? "\n- This is the last round: move toward concrete proposals and who should own them." : ""}
 Reply with only what you say in the meeting.`;
 
@@ -193,8 +197,11 @@ Write the minutes for the CEO. Report only what was actually said; do not invent
     .eq("id", meetingId)
     .eq("status", "summarizing");
   await db().rpc("increment_meeting_cost", { p_meeting_id: meetingId, p_amount: costUsd });
+  // The team remembers what was discussed (as proposals, not approved decisions).
+  const recap = `${meeting.kind === "standup" ? "Stand-up" : "Meeting"} ${meeting.meeting_number} on ${new Date().toISOString().slice(0, 10)} "${meeting.title}": ${data.decisions.length ? `proposed: ${data.decisions.join("; ")}` : "no agreements"}${items.length ? `; action items suggested for ${[...new Set(items.map((i) => i.employee))].join(", ")}` : ""}. Not approved by the CEO unless a later note says so.`;
+  await saveMemory({ employeeId: null, content: recap.slice(0, 1000), source: "meeting", byEmployeeId: chair.id }).catch((e) => console.error("meeting memory", e));
   await logActivity({ employeeId: chair.id, action: "meeting.concluded", details: { meeting: meeting.meeting_number, action_items: items.length } });
-  await notify({ type: "meeting", title: `Minutes ready: ${meeting.title}`, body: `${meeting.meeting_number} · ${items.length} action item(s)`, link: `/admin/meetings/${meetingId}` });
+  await notify({ type: "meeting", title: `${meeting.kind === "standup" ? "Stand-up notes" : "Minutes"} ready: ${meeting.title}`, body: `${meeting.meeting_number} · ${items.length} action item(s)`, link: `/admin/meetings/${meetingId}` });
   return { status: "concluded", actionItems: items.length };
 }
 
@@ -250,4 +257,41 @@ export async function controlMeeting(meetingId: string, op: "end" | "cancel" | "
       return "One more round started.";
     }
   }
+}
+
+/**
+ * The daily stand-up: every morning the team checks its own area with real
+ * data and reports what it sees, what it will do and what it needs from the
+ * CEO. Called by the daily cron; does nothing when switched off.
+ */
+export async function startDailyStandup() {
+  const team = await getSetting("team.settings");
+  if (!team.daily_standup_enabled) return { skipped: "stand-up disabled in Settings" };
+  const day = new Date().toISOString().slice(0, 10);
+  const { data: existing } = await db().from("ai_meetings").select("id").eq("kind", "standup").gte("created_at", `${day}T00:00:00Z`).limit(1).maybeSingle();
+  if (existing) return { skipped: "already held today", meetingId: existing.id };
+
+  const all = await listEmployees();
+  const order = new Map(all.map((e, i) => [e.slug, i]));
+  const attendees = all.filter((e) => e.status === "active" && (team.standup_attendees as string[]).includes(e.slug));
+  const chair = attendees.find((e) => e.slug === "alex") ?? attendees[0];
+  if (!chair || attendees.length < 2) return { skipped: "fewer than two active attendees" };
+  const ids = [chair.id, ...attendees.filter((e) => e.id !== chair.id).sort((a, b) => order.get(a.slug)! - order.get(b.slug)!).map((e) => e.id)];
+  const label = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Indian/Maldives" });
+
+  const { data: m, error } = await db()
+    .from("ai_meetings")
+    .insert({
+      kind: "standup",
+      title: `Daily stand-up · ${label}`,
+      agenda: "Quick round, about a minute each:\n1. What you see in your area since yesterday (check real data with your tools first; say so if nothing changed)\n2. What you'll focus on today\n3. Anything you need from the CEO (decisions, approvals, information)",
+      chair_id: chair.id,
+      participant_ids: ids,
+      rounds: 1,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  await enqueueJob("ai.meeting.turn", { meetingId: m.id, seq: 0 }, { dedupeKey: `meeting:${m.id}:0`, priority: 30 });
+  return { meetingId: m.id, attendees: ids.length };
 }

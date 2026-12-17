@@ -4,7 +4,7 @@ import { z } from "zod";
 import { adminAction } from "@/lib/admin-action";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/server-utils";
-import { aiSettingsSchema, automationSchema, homepageSectionSchema, storeInfoSchema } from "@/lib/settings";
+import { aiSettingsSchema, automationSchema, homepageSectionSchema, storeInfoSchema, teamSettingsSchema } from "@/lib/settings";
 import type { ActionState } from "@/components/ui/form-message";
 
 const nul = (v: FormDataEntryValue | null) => { const s = String(v ?? "").trim(); return s === "" ? null : s; };
@@ -38,11 +38,15 @@ export async function saveAutomationAction(_: ActionState, f: FormData): Promise
 
 export async function saveAiSettingsAction(_: ActionState, f: FormData): Promise<ActionState> {
   return adminAction(async (admin) => {
+    // Validate everything before saving anything.
+    const team = teamSettingsSchema.safeParse({ daily_standup_enabled: bool(f, "daily_standup_enabled"), standup_attendees: f.getAll("standup_attendees").map(String), messages_to_ceo_per_day: Number(f.get("messages_to_ceo_per_day")) });
+    if (!team.success) return { error: "Choose at least two stand-up attendees and a daily message limit between 0 and 20." };
     const budget = nul(f.get("monthly_budget_usd"));
     const v = aiSettingsSchema.parse({ enabled: bool(f, "enabled"), monthly_budget_usd: budget ? Number(budget) : null, max_tool_iterations: Number(f.get("max_tool_iterations")) });
     await saveSetting("ai.settings", v, admin.user.id);
     const ideas = z.object({ weekly_ideas_enabled: z.boolean(), ideas_per_run: z.number().int().min(1).max(10) }).parse({ weekly_ideas_enabled: bool(f, "weekly_ideas_enabled"), ideas_per_run: Number(f.get("ideas_per_run")) });
     await saveSetting("ideas.settings", ideas, admin.user.id);
+    await saveSetting("team.settings", team.data, admin.user.id);
     revalidatePath("/admin/settings");
     return { ok: true, message: "AI settings saved." };
   }, { ownerOnly: true });

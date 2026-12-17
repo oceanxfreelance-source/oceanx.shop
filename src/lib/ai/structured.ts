@@ -7,6 +7,7 @@ import { assertWithinBudget, recordUsage } from "./usage";
 import { getSetting } from "@/lib/settings";
 import { errorMessage } from "@/lib/utils";
 import type { AiEmployee } from "./employees";
+import { memoryPrompt } from "./memory";
 import { buildSystemPrompt } from "./employees";
 
 export class AiRefusalError extends Error {
@@ -51,7 +52,8 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   const client = getAnthropic();
   const model = opts.employee.model;
   const started = Date.now();
-  const system = buildSystemPrompt(opts.employee) + (opts.extraSystem ? `\n\n${opts.extraSystem}` : "");
+  const memory = await memoryPrompt(opts.employee);
+  const system = buildSystemPrompt(opts.employee) + (memory ? `\n\n${memory}` : "") + (opts.extraSystem ? `\n\n${opts.extraSystem}` : "");
   const content: ContentBlocks = typeof opts.prompt === "string" ? [{ type: "text", text: opts.prompt }] : opts.prompt;
 
   let message: Anthropic.Beta.Messages.BetaMessage;

@@ -26,6 +26,14 @@ Each employee gets only the tools for its role (`src/lib/ai/tools.ts`). Tools ar
 
 Anything consequential (publishing, price changes, refunds, campaigns, discount codes) becomes a request in the **Approval Centre**, and only the owner can approve it. Every decision is audited.
 
+## Working like a team
+
+- **Personalities and tone.** Each employee has a personality (Alex calm and decisive, Oliver sceptical about money, Leo energetic and tuned to the Maldivian calendar, and so on) and talks like a colleague: natural, to the point, with an honest opinion, asking when something is unclear. A role override in AI Headquarters replaces the built-in role and personality; the company rules always apply. Employees never pretend to be human to customers.
+- **Memory.** Employees save the CEO's preferences, decisions and important facts with the `remember` tool, as personal or company notes. The CEO adds standing direction in **AI Headquarters → Team memory** (everyone) or on an employee's page (just them), and can delete any note. The latest 25 personal and 25 company notes go into every chat, task and meeting. Notes from the CEO count as direction; notes from employees are context only and never override the rules. Credentials and bank details are refused.
+- **Messages to the CEO.** With `message_ceo` an employee can message you during their work (a decision, a blocker, an important finding). Messages appear in **AI Headquarters → Messages from your team** and as a conversation on their page, where you reply normally. Limit: `messages_to_ceo_per_day` (Settings → AI, default 3 per employee).
+- **Daily stand-up.** Every morning (daily cron, about 07:10 Maldives time) Alex chairs a one-round stand-up. Each attendee checks their area with real data and says what they see, what they will do today and what they need from you. The notes and action items arrive like any meeting's. Choose the attendees or switch it off in **Settings → AI**. It only runs when the AI key is set and AI is enabled, and each turn counts toward the monthly budget.
+- **Presence.** AI Headquarters shows who is Available, Working (with the task) or In a meeting.
+
 ## Meetings (Admin → Meetings)
 
 The CEO calls a meeting: a topic, an optional agenda, a chair (who speaks first and writes the minutes), the employees to invite and 1–3 rounds. Quick-start presets pre-fill a weekly business review, a product brainstorm and a campaign plan.

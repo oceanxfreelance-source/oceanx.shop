@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"ai_conversations": {
                   Row: {
-                    "channel": string,"created_at": string,"employee_id": string,"id": string,"title": string | null,"updated_at": string,"user_id": string | null
+                    "ceo_read_at": string | null,"channel": string,"created_at": string,"employee_id": string,"id": string,"started_by_employee": boolean,"title": string | null,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel"?: string,"created_at"?: string,"employee_id": string,"id"?: string,"title"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "ceo_read_at"?: string | null,"channel"?: string,"created_at"?: string,"employee_id": string,"id"?: string,"started_by_employee"?: boolean,"title"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "channel"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"title"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "ceo_read_at"?: string | null,"channel"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"started_by_employee"?: boolean,"title"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"ai_meetings": {
                   Row: {
-                    "action_items": NonNullable<Json>,"agenda": string,"chair_id": string,"concluded_at": string | null,"cost_usd": number,"created_at": string,"created_by": string | null,"current_round": number,"decisions": NonNullable<Json>,"error": string | null,"id": string,"meeting_number": string,"next_speaker": number,"participant_ids": (string)[],"rounds": number,"status": string,"summary": string | null,"title": string,"turn_seq": number,"updated_at": string
+                    "action_items": NonNullable<Json>,"agenda": string,"chair_id": string,"concluded_at": string | null,"cost_usd": number,"created_at": string,"created_by": string | null,"current_round": number,"decisions": NonNullable<Json>,"error": string | null,"id": string,"kind": string,"meeting_number": string,"next_speaker": number,"participant_ids": (string)[],"rounds": number,"status": string,"summary": string | null,"title": string,"turn_seq": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action_items"?: NonNullable<Json>,"agenda"?: string,"chair_id": string,"concluded_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"current_round"?: number,"decisions"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"meeting_number"?: string,"next_speaker"?: number,"participant_ids": (string)[],"rounds"?: number,"status"?: string,"summary"?: string | null,"title": string,"turn_seq"?: number,"updated_at"?: string
+                    "action_items"?: NonNullable<Json>,"agenda"?: string,"chair_id": string,"concluded_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"current_round"?: number,"decisions"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"kind"?: string,"meeting_number"?: string,"next_speaker"?: number,"participant_ids": (string)[],"rounds"?: number,"status"?: string,"summary"?: string | null,"title": string,"turn_seq"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "action_items"?: NonNullable<Json>,"agenda"?: string,"chair_id"?: string,"concluded_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"current_round"?: number,"decisions"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"meeting_number"?: string,"next_speaker"?: number,"participant_ids"?: (string)[],"rounds"?: number,"status"?: string,"summary"?: string | null,"title"?: string,"turn_seq"?: number,"updated_at"?: string
+                    "action_items"?: NonNullable<Json>,"agenda"?: string,"chair_id"?: string,"concluded_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"current_round"?: number,"decisions"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"kind"?: string,"meeting_number"?: string,"next_speaker"?: number,"participant_ids"?: (string)[],"rounds"?: number,"status"?: string,"summary"?: string | null,"title"?: string,"turn_seq"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -178,6 +178,38 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_memories": {
+                  Row: {
+                    "content": string,"created_at": string,"created_by_employee_id": string | null,"created_by_user": string | null,"employee_id": string | null,"id": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content": string,"created_at"?: string,"created_by_employee_id"?: string | null,"created_by_user"?: string | null,"employee_id"?: string | null,"id"?: string,"source"?: string
+                  }
+                  Update: {
+                    "content"?: string,"created_at"?: string,"created_by_employee_id"?: string | null,"created_by_user"?: string | null,"employee_id"?: string | null,"id"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_memories_created_by_employee_id_fkey"
+      columns: ["created_by_employee_id"]
+isOneToOne: false
+      referencedRelation: "ai_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_memories_created_by_user_fkey"
+      columns: ["created_by_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_memories_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "ai_employees"
       referencedColumns: ["id"]
     }
                   ]

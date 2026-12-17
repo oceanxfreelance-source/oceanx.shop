@@ -14,7 +14,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ChatInput } from "@/components/admin/chat";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { MODELS } from "@/components/admin/labels";
-import { updateEmployeeAction } from "../actions";
+import { addMemoryAction, deleteMemoryAction, updateEmployeeAction } from "../actions";
 
 export const metadata: Metadata = { title: "AI employee" };
 
@@ -27,13 +27,16 @@ export default async function Employee({ params, searchParams }: { params: Promi
   const supabase = createServiceClient();
   const { data: e } = await supabase.from("ai_employees").select("*").eq("slug", slug).maybeSingle();
   if (!e) notFound();
-  const [{ data: convs }, { data: tasks }] = await Promise.all([
-    supabase.from("ai_conversations").select("id, title, updated_at").eq("employee_id", e.id).eq("user_id", user.id).order("updated_at", { ascending: false }).limit(20),
+  const [{ data: convs }, { data: tasks }, { data: notes }] = await Promise.all([
+    supabase.from("ai_conversations").select("id, title, updated_at, started_by_employee, ceo_read_at").eq("employee_id", e.id).eq("user_id", user.id).order("updated_at", { ascending: false }).limit(20),
     supabase.from("ai_tasks").select("id, task_number, title, status, updated_at").eq("employee_id", e.id).order("updated_at", { ascending: false }).limit(10),
+    supabase.from("ai_memories").select("id, content, source, created_at").eq("employee_id", e.id).order("created_at", { ascending: false }).limit(40),
   ]);
   const conv = c && convs?.find((x) => x.id === c);
   const { data: msgs } = conv ? await supabase.from("ai_messages").select("id, role, content, tool_events, created_at").eq("conversation_id", conv.id).order("created_at") : { data: null };
   const waiting = msgs?.at(-1)?.role === "user";
+  // Opening a message the employee sent marks it read.
+  if (conv && conv.started_by_employee && !conv.ceo_read_at) await supabase.from("ai_conversations").update({ ceo_read_at: new Date().toISOString() }).eq("id", conv.id);
   const aiReady = integrationStatus().anthropic;
 
   return (
@@ -66,13 +69,37 @@ export default async function Employee({ params, searchParams }: { params: Promi
         <aside className="space-y-4">
           {convs && convs.length > 0 && (
             <Section title="Conversations">
-              <ul className="space-y-1 text-[13.5px]">{convs.map((x) => <li key={x.id}><Link href={`?c=${x.id}`} className={cn("block truncate rounded-lg px-2 py-1.5 hover:bg-stone-100", x.id === c && "bg-stone-100 font-semibold")}>{x.title ?? "Conversation"}</Link></li>)}</ul>
+              <ul className="space-y-1 text-[13.5px]">{convs.map((x) => <li key={x.id}><Link href={`?c=${x.id}`} className={cn("flex items-center gap-2 truncate rounded-lg px-2 py-1.5 hover:bg-stone-100", x.id === c && "bg-stone-100 font-semibold")}>{x.started_by_employee && <span title={`${e.name} started this`}>✉️</span>}<span className="flex-1 truncate">{x.title ?? "Conversation"}</span>{x.started_by_employee && !x.ceo_read_at && x.id !== c && <span className="size-2 rounded-full bg-accent" />}</Link></li>)}</ul>
             </Section>
           )}
           <Section title="Role">
             <p className="text-[13.5px] text-stone-600">{e.job_description}</p>
             {e.responsibilities?.length ? <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-stone-600">{e.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul> : null}
             <p className="mt-3 text-[12px] text-stone-500">Tools: {e.allowed_tools.join(", ")}</p>
+          </Section>
+          <Section title={`${e.name}'s memory`}>
+            {profile.role === "owner" && (
+              <ActionForm action={addMemoryAction} reset className="mb-3">
+                <input type="hidden" name="employeeId" value={e.id} />
+                <textarea name="content" required minLength={3} maxLength={1000} rows={2} className="input text-[13px]" placeholder={`Tell ${e.name} something to remember…`} aria-label={`Note for ${e.name}`} />
+                <SubmitButton className="btn btn-sm" pendingText="Saving…">Remember</SubmitButton>
+              </ActionForm>
+            )}
+            {notes?.length ? (
+              <ul className="max-h-[320px] space-y-1.5 overflow-y-auto text-[13px]">
+                {notes.map((n) => (
+                  <li key={n.id} className="flex items-start gap-2 border-b border-line pb-1.5 last:border-0">
+                    <div className="min-w-0 flex-1"><p className="whitespace-pre-line">{n.content}</p><small className="text-stone-400">{n.source === "ceo" ? "From you" : `From a ${n.source}`} · {timeAgo(n.created_at)}</small></div>
+                    {profile.role === "owner" && (
+                      <ActionForm action={deleteMemoryAction}>
+                        <input type="hidden" name="id" value={n.id} />
+                        <SubmitButton className="text-[12px] text-stone-400 hover:text-red-600" pendingText="…">Forget</SubmitButton>
+                      </ActionForm>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-[13px] text-stone-500">{e.name} hasn&apos;t saved any notes yet. They save your preferences and decisions as you work together.</p>}
           </Section>
           <Section title="Settings">
             {profile.role === "owner" ? (

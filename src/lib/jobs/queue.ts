@@ -12,6 +12,7 @@ export type JobType =
   | "ai.chat.reply"
   | "ai.meeting.turn"
   | "ai.meeting.summarize"
+  | "meeting.standup"
   | "factory.plan"
   | "factory.generate"
   | "factory.qa"

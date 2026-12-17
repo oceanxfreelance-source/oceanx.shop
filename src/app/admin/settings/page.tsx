@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getSetting } from "@/lib/settings";
+import { EMPLOYEE_SLUGS, getSetting } from "@/lib/settings";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { integrationStatus } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth";
@@ -26,8 +26,8 @@ function Field({ label, name, defaultValue, ...rest }: { label: string; name: st
 export default async function Settings() {
   const me = await requireAdmin();
   const isOwner = me.profile.role === "owner";
-  const [info, automation, ai, ideas, dl, email, { data: pay }] = await Promise.all([
-    getSetting("store.info"), getSetting("automation.permissions"), getSetting("ai.settings"), getSetting("ideas.settings"),
+  const [info, automation, ai, ideas, team, dl, email, { data: pay }] = await Promise.all([
+    getSetting("store.info"), getSetting("automation.permissions"), getSetting("ai.settings"), getSetting("ideas.settings"), getSetting("team.settings"),
     getSetting("downloads.settings"), getSetting("email.settings"),
     createServiceClient().from("payment_settings").select("*").eq("provider", "manual_bank_transfer"),
   ]);
@@ -103,6 +103,16 @@ export default async function Settings() {
               <Field label="Max tool steps per task" name="max_tool_iterations" type="number" min={2} max={30} defaultValue={ai.max_tool_iterations} />
               <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="weekly_ideas_enabled" defaultChecked={ideas.weekly_ideas_enabled} className="size-4 accent-cyan-600" />Leo, Nova and Mia send weekly product ideas</label>
               <Field label="Ideas per run" name="ideas_per_run" type="number" min={1} max={10} defaultValue={ideas.ideas_per_run} />
+              <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="daily_standup_enabled" defaultChecked={team.daily_standup_enabled} className="size-4 accent-cyan-600" />Daily stand-up every morning (about 07:10 Maldives time), chaired by Alex</label>
+              <div>
+                <p className="text-[13px] font-semibold">Who attends the stand-up</p>
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  {EMPLOYEE_SLUGS.map((slug) => (
+                    <label key={slug} className="flex items-center gap-1.5 text-[13px] capitalize"><input type="checkbox" name="standup_attendees" value={slug} defaultChecked={(team.standup_attendees as string[]).includes(slug)} className="size-4 accent-cyan-600" />{slug}</label>
+                  ))}
+                </div>
+              </div>
+              <Field label="Messages each employee may send you per day" name="messages_to_ceo_per_day" type="number" min={0} max={20} defaultValue={team.messages_to_ceo_per_day} />
             </fieldset>
             {!lock && <SubmitButton className="btn btn-sm" pendingText="Saving…">Save AI settings</SubmitButton>}
           </ActionForm>
