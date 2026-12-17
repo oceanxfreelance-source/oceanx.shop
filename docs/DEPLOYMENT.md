@@ -1,8 +1,10 @@
 # Deployment (Vercel)
 
-1. Push the repository to GitHub and import it in Vercel (framework: Next.js, defaults are fine).
-2. Add all variables from [ENVIRONMENT.md](ENVIRONMENT.md) for Production (and Preview if you use a separate Supabase project for previews).
-3. Deploy. Then set up the hosted database as in [SUPABASE_SETUP.md](SUPABASE_SETUP.md) and make your account the owner.
+1. Import the GitHub repository in Vercel (framework: Next.js).
+2. In the project's **Storage** tab, create a **Supabase** database (Vercel Marketplace) and connect it to the project. This adds the Supabase URL, keys and `POSTGRES_URL_NON_POOLING` automatically.
+3. Add the remaining variables from [ENVIRONMENT.md](ENVIRONMENT.md) (`CRON_SECRET`, `DOWNLOAD_TOKEN_SECRET`, `IP_HASH_SALT`, `NEXT_PUBLIC_SITE_URL`, and optionally the AI and email keys).
+4. Deploy. The build runs `npm run vercel-build`, which applies any pending `supabase/migrations` to the database first (`scripts/migrate.mjs`), so a new database is set up automatically.
+5. In Supabase → Authentication → URL Configuration, set the Site URL to your live address and add `https://yourdomain/**` to the redirect URLs. Then register on the site and make yourself the owner (see SUPABASE_SETUP.md).
 
 ## Background jobs
 
@@ -10,12 +12,12 @@
 
 | Path | Schedule | Work |
 |---|---|---|
-| `/api/cron/worker` | every minute | Drains the job queue (emails, AI tasks, factory steps, receipt checks) with retries and backoff |
+| `/api/cron/worker` | daily 01:37 UTC (every minute on Pro: `* * * * *`) | Drains the job queue (emails, AI tasks, factory steps, receipt checks) with retries and backoff |
 | `/api/cron/daily` | 02:07 UTC | Expire unpaid orders, cleanup, daily report |
 | `/api/cron/weekly` | Sun 03:17 UTC | Weekly ideas and reports |
 | `/api/cron/monthly` | 1st 03:27 UTC | Monthly finance report |
 
-Per-minute cron needs a Vercel Pro plan. On Hobby, change the worker to a daily schedule; the app also triggers the worker right after user actions (placing orders, uploading receipts, sending chat messages), so day-to-day flow still works. An external scheduler calling the endpoint with the `Authorization: Bearer $CRON_SECRET` header also works.
+The worker is scheduled daily so the project deploys on Vercel's free (Hobby) plan, which only allows daily cron jobs. The app also runs the worker right after user actions (placing orders, uploading receipts, sending chat messages, approving ideas), so day-to-day flow doesn't wait for it. On Pro, change the worker schedule to `* * * * *` so multi-step AI work (factory builds) keeps moving between actions. An external scheduler calling the endpoint with the `Authorization: Bearer $CRON_SECRET` header also works.
 
 ## Email (Resend)
 
