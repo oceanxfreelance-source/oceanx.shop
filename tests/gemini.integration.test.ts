@@ -3,7 +3,7 @@
  * database, with Gemini's HTTP answers simulated (no key or network needed).
  * Opt-in: MEETINGS_IT=1 with .env.local pointing at `npx supabase start`.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const enabled = process.env.MEETINGS_IT === "1" && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -12,6 +12,8 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
   const requests: Record<string, unknown>[] = [];
   let answers: unknown[] = [];
   const realFetch = globalThis.fetch;
+
+  beforeEach(async () => (await import("@/lib/ai/gemini")).resetGeminiCooldowns());
 
   beforeAll(() => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
@@ -46,7 +48,7 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     expect(result.text).toBe("All systems look healthy.");
     expect(result.costUsd).toBe(0);
     expect(result.toolEvents.map((e) => [e.name, e.ok])).toEqual([["get_system_health", true]]);
-    expect(requests[0]).toMatchObject({ model: "gemini-flash-latest", tool_choice: "auto" });
+    expect(requests[0]).toMatchObject({ model: "gemini-3.5-flash-lite", tool_choice: "auto" });
     expect((requests[0].tools as { function: { name: string } }[]).map((t) => t.function.name)).toContain("get_system_health");
     // Second request replays the tool call with its thought signature, then the tool result.
     const msgs = requests[1].messages as { role: string; tool_calls?: { extra_content?: unknown }[]; tool_call_id?: string }[];
@@ -73,11 +75,11 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     const { getEmployeeBySlug } = await import("@/lib/ai/employees");
     // Every free model busy: the last error comes back (the job then retries later).
     requests.length = 0;
-    answers = [503, 404, 503, 503, 429];
+    answers = [503, 404, 503, 503, 503, 429];
     const err = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" }).catch((e) => e);
     expect(err).toBeInstanceOf(GeminiError);
     expect(err.status).toBe(429);
-    expect(requests.map((r) => r.model)).toEqual(["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"]);
+    expect(requests.map((r) => r.model)).toEqual(["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.6-flash"]);
     // A rejected key is not retried on other models.
     requests.length = 0;
     answers = [403];
@@ -90,9 +92,17 @@ describe.skipIf(!enabled)("Gemini route (integration)", () => {
     const { structuredCall } = await import("@/lib/ai/structured");
     const { getEmployeeBySlug } = await import("@/lib/ai/employees");
     requests.length = 0;
-    answers = [503, { model: "gemini-3.6-flash", choices: [{ finish_reason: "stop", message: { content: '{"a":"ok"}' } }], usage: { prompt_tokens: 5, completion_tokens: 3 } }];
-    const out = await structuredCall({ employee: (await getEmployeeBySlug("nova"))!, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini" });
+    const ok = { model: "gemini-3-flash-preview", choices: [{ finish_reason: "stop", message: { content: '{"a":"ok"}' } }], usage: { prompt_tokens: 5, completion_tokens: 3 } };
+    answers = [503, ok];
+    const nova = (await getEmployeeBySlug("nova"))!;
+    const out = await structuredCall({ employee: nova, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini", maxTokens: 4000 });
     expect(out.data).toEqual({ a: "ok" });
-    expect(out.model).toBe("gemini-3.6-flash");
+    expect(out.model).toBe("gemini-3-flash-preview");
+    expect(requests.map((r) => r.model)).toEqual(["gemini-3.5-flash-lite", "gemini-3-flash-preview"]);
+    // The busy model now rests: the next request goes straight to the one that worked.
+    requests.length = 0;
+    answers = [ok];
+    await structuredCall({ employee: nova, schema: z.object({ a: z.string() }), prompt: "x", purpose: "test.gemini", maxTokens: 4000 });
+    expect(requests.map((r) => r.model)).toEqual(["gemini-3-flash-preview"]);
   });
 });

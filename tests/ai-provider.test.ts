@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiProvider, effectiveModel, fallbackParams, normalizeModel } from "@/lib/ai/client";
-import { toOpenAiMessages } from "@/lib/ai/gemini";
+import { modelOrder, resetGeminiCooldowns, toOpenAiMessages } from "@/lib/ai/gemini";
 import { estimateCostUsd } from "@/lib/ai/usage";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -18,7 +18,7 @@ describe("AI provider selection", () => {
   it("uses free Gemini with a Gemini key, whatever the employee's Claude model", () => {
     only({ GEMINI_API_KEY: "k" });
     expect(aiProvider()).toBe("gemini");
-    expect(effectiveModel("claude-opus-5-5")).toBe("gemini-flash-latest");
+    expect(effectiveModel("claude-opus-5-5")).toBe("gemini-3.5-flash-lite");
     only({ GEMINI_API_KEY: "k", GEMINI_MODEL: "gemini-3.5-flash-lite" });
     expect(effectiveModel("claude-opus-5-5")).toBe("gemini-3.5-flash-lite");
   });
@@ -52,5 +52,16 @@ describe("Gemini message translation", () => {
       { role: "tool", tool_call_id: "c1", content: "12 orders" },
       { role: "user", content: "Thanks" },
     ]);
+  });
+});
+
+describe("Gemini model order", () => {
+  it("puts fast models first for chat, stronger ones first for long work, and GEMINI_MODEL before both", () => {
+    resetGeminiCooldowns();
+    expect(modelOrder(null, false)[0]).toBe("gemini-3.5-flash-lite");
+    expect(modelOrder(null, true)[0]).toBe("gemini-flash-latest");
+    const custom = modelOrder("gemini-3.6-flash", false);
+    expect(custom[0]).toBe("gemini-3.6-flash");
+    expect(new Set(custom).size).toBe(custom.length);
   });
 });
